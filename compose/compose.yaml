@@ -1,0 +1,207 @@
+# Home Server — Docker Compose
+# =============================================================================
+# This file defines all containerized services for the home server.
+# Copy compose/.env.example to compose/.env and fill in all CHANGEME values.
+# NEVER commit the actual .env file (it's in .gitignore).
+# =============================================================================
+
+services:
+  # ---------------------------------------------------------------------------
+  # Cloudflare Tunnel (remote HTTPS access for Immich & Uptime Kuma)
+  # ---------------------------------------------------------------------------
+  cloudflared:
+    image: cloudflare/cloudflared:2024.12.0
+    container_name: cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
+    networks:
+      - immich_default
+      - uptime-kuma_default
+    volumes:
+      - ./cloudflared-config.yml:/etc/cloudflared/config.yml:ro
+      - ./tunnel-credentials.json:/etc/cloudflared/credentials.json:ro
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 128M
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # Optional: expose metrics for Prometheus scraping (bind to localhost only)
+    # ports:
+    #   - "127.0.0.1:2000:2000"
+
+  # ---------------------------------------------------------------------------
+  # Immich (self-hosted photo/video backup)
+  # ---------------------------------------------------------------------------
+  # Note: This assumes an existing Immich deployment. Adjust volumes/networks
+  # to match your current setup. Pin image tags to specific versions.
+  immich_server:
+    image: ghcr.io/immich-app/immich-server:v1.115.0
+    container_name: immich_server
+    restart: unless-stopped
+    environment:
+      - DB_HOST=immich_postgres
+      - DB_USERNAME=${DB_USERNAME}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_DATABASE_NAME=${DB_DATABASE_NAME}
+      - REDIS_HOST=immich_redis
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - JWT_SECRET=${JWT_SECRET}
+      - IMMICH_SERVER_URL=${IMMICH_SERVER_URL}
+      - TZ=${TZ}
+    volumes:
+      - ${IMMICH_DATA_DIR}:/usr/src/app/upload
+    networks:
+      - immich_default
+    depends_on:
+      - immich_postgres
+      - immich_redis
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+
+  immich_machine_learning:
+    image: ghcr.io/immich-app/immich-machine-learning:v1.115.0
+    container_name: immich_machine_learning
+    restart: unless-stopped
+    environment:
+      - TRANSFORMERS_CACHE=/cache
+    volumes:
+      - ${IMMICH_DATA_DIR}/model-cache:/cache
+    networks:
+      - immich_default
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  immich_postgres:
+    image: postgres:16-alpine
+    container_name: immich_postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${DB_USERNAME}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      - POSTGRES_DB=${DB_DATABASE_NAME}
+    volumes:
+      - ${IMMICH_DATA_DIR}/postgres:/var/lib/postgresql/data
+    networks:
+      - immich_default
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_DATABASE_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+
+  immich_redis:
+    image: valkey/valkey:8-alpine
+    container_name: immich_redis
+    restart: unless-stopped
+    command: valkey-server --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - ${IMMICH_DATA_DIR}/redis:/data
+    networks:
+      - immich_default
+    healthcheck:
+      test: ["CMD", "valkey-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+
+  # ---------------------------------------------------------------------------
+  # Pi-hole (network-wide DNS filtering)
+  # ---------------------------------------------------------------------------
+  pihole:
+    image: pihole/pihole:2024.12
+    container_name: pihole
+    restart: unless-stopped
+    environment:
+      - TZ=${TZ}
+      - WEBPASSWORD=${WEBPASSWORD}
+      - PIHOLE_DNS_=${PIHOLE_DNS_}
+      - FTLCONF_LOCAL_IPV4=${SERVER_LAN_IP}
+    volumes:
+      - ${IMMICH_DATA_DIR}/pihole/etc:/etc/pihole
+      - ${IMMICH_DATA_DIR}/pihole/dnsmasq:/etc/dnsmasq.d
+    networks:
+      - pihole_default
+    # Pi-hole binds 53, 67, 80, 443 on host — use host network or specific ports
+    # network_mode: "host"  # Uncomment if using host network for DHCP
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "67:67/udp"
+      - "80:80/tcp"
+      - "443:443/tcp"
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+    healthcheck:
+      test: ["CMD", "pihole", "status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ---------------------------------------------------------------------------
+  # Uptime Kuma (monitoring & alerting)
+  # ---------------------------------------------------------------------------
+  uptime-kuma:
+    image: louislam/uptime-kuma:1.23.16
+    container_name: uptime-kuma
+    restart: unless-stopped
+    environment:
+      - TZ=${TZ}
+    volumes:
+      - ${IMMICH_DATA_DIR}/uptime-kuma:/app/data
+    networks:
+      - uptime-kuma_default
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3001"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+networks:
+  immich_default:
+    external: true
+  uptime-kuma_default:
+    external: true
+  pihole_default:
+    external: true
