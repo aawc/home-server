@@ -87,20 +87,56 @@ flowchart LR
 
 ### 4.1 Recommended Approach: Cloudflare Tunnel (`cloudflared`)
 
-Run `cloudflared` in Docker on the home server and expose `photos.yourdomain.com` through Cloudflare's Free plan.
+Run `cloudflared` in Docker on the home server and expose `photos.yourdomain.com` (Immich) and `status.yourdomain.com` (Uptime Kuma) through Cloudflare's Free plan.
 
 **Why this fits the current setup best:**
 - **Compatible with phone DNS-filtering VPNs**: Mobile apps connect to `https://photos.yourdomain.com` over standard HTTPS—no second VPN needed.
-- **No port 80/443 conflict with Pi-hole**: Pi-hole currently binds `0.0.0.0:80` and `0.0.0.0:443`. `cloudflared` initiates an **outbound-only** connection to Cloudflare Edge and forwards traffic internally to `http://immich_server:2283` (or `http://host.docker.internal:2283`), requiring zero host port bindings.
+- **No port 80/443 conflict with Pi-hole**: Pi-hole currently binds `0.0.0.0:80` and `0.0.0.0:443`. `cloudflared` initiates an **outbound-only** connection to Cloudflare Edge and forwards traffic internally to `http://immich_server:2283` (via shared Docker network) or `http://uptime-kuma:3001`, requiring zero host port bindings.
 - **Zero open router ports & CGNAT-proof**: `ufw` stays locked down and no port forwarding is needed on the home router.
-- **Free TLS & Edge Security**: Automatic HTTPS certificates, DDoS mitigation, and Cloudflare WAF rules (e.g., country geo-blocking and rate-limiting).
+- **Free TLS & Edge Security**: Automatic HTTPS certificates, DDoS mitigation, and Cloudflare WAF rules (country geo-blocking, rate-limiting, managed rulesets).
 - **Home Wi-Fi Fast Path**: Immich's mobile app supports **Automatic URL Switching** (local URL `http://<SERVER_LAN_IP>:2283` when connected to your home Wi-Fi SSID, external URL `https://photos.yourdomain.com` otherwise). This gives full LAN speed at home and bypasses Cloudflare's upload size limit for large videos.
+- **Single tunnel, multiple services**: One `cloudflared` instance can route multiple hostnames to different internal services (Immich, Uptime Kuma) via Cloudflare Tunnel ingress rules.
+
+#### 4.1.1 Tunnel Architecture
+
+```mermaid
+flowchart LR
+    subgraph Internet["Public Internet"]
+        CF["Cloudflare Edge<br/>TLS Termination + WAF"]
+    end
+
+    subgraph Home["Home LAN"]
+        subgraph Tunnel["cloudflared container"]
+            direction TB
+            Ingress["Ingress Rules"]
+            ImmichRoute["photos.yourdomain.com
+→ http://immich_server:2283"]
+            KumaRoute["status.yourdomain.com
+→ http://uptime-kuma:3001"]
+        end
+        Immich["immich_server :2283"]
+        Kuma["uptime-kuma :3001"]
+    end
+
+    CF -- "Encrypted Tunnel (QUIC)" --> Ingress
+    Ingress --> ImmichRoute --> Immich
+    Ingress --> KumaRoute --> Kuma
+```
+
+#### 4.1.2 Cloudflare Access for Admin Interfaces
+
+**Uptime Kuma** (`status.yourdomain.com`) should be protected by **Cloudflare Access** (Zero Trust → Access → Applications) with an email OTP or GitHub/Google OAuth policy. This allows remote HTTPS access to disk health dashboards without exposing the Uptime Kuma login page to the public internet.
+
+**Immich** (`photos.yourdomain.com`) should **not** use Cloudflare Access (interactive login breaks mobile background sync). Instead, rely on:
+- Immich's built-in authentication + **2FA/MFA** (required)
+- Public registration **disabled** (Administration → Settings)
+- Cloudflare WAF: geo-blocking (allow only your country) + rate limiting (e.g., 100 req/min /ip)
 
 ### 4.2 Alternatives Considered
 
 | Option | Pros | Cons | Verdict |
 | :--- | :--- | :--- | :--- |
-| **Cloudflare Tunnel (`cloudflared`)** | Free, no open ports, works behind CGNAT, no Pi-hole port conflict, works with phone DNS VPN | **100 MB per-request upload limit** on Free plan; Cloudflare terminates TLS at edge | **Recommended** (with LAN URL switching for >100 MB videos) |
+| **Cloudflare Tunnel (`cloudflared`)** | Free, no open ports, works behind CGNAT, no Pi-hole port conflict, works with phone DNS VPN, multi-service ingress, Cloudflare Access for admin UIs | **100 MB per-request upload limit** on Free plan; Cloudflare terminates TLS at edge | **Recommended** (with LAN URL switching for >100 MB videos) |
 | **Router Port Forward (80/443) + Caddy + DDNS** | No 100 MB limit, full end-to-end TLS | Exposes home IP, fails behind CGNAT, conflicts with Pi-hole on 80/443 | Not recommended |
 | **Cheap VPS ($4/mo) or Oracle Free Tier + WireGuard + Caddy/Pangolin** | No 100 MB limit, hides home IP, works behind CGNAT | Extra server to maintain, $0–$5/mo cost | Best upgrade path if remote >100 MB video uploads become a hard requirement |
 
@@ -189,36 +225,95 @@ Immich stores generated caches alongside originals. Even though photos also exis
 1. **Move Domain DNS to Cloudflare (Free Plan)**:
    - Create a free Cloudflare account and add your domain (`yourdomain.com`).
    - Update your domain registrar's nameservers to the two nameservers Cloudflare provides.
+   - Enable **Automatic HTTPS Rewrites** and **Always Use HTTPS** in Cloudflare SSL/TLS settings.
 2. **Create a Cloudflare Tunnel**:
    - Go to **Cloudflare Zero Trust** (free tier) → **Networks → Tunnels → Create a tunnel**.
-   - Select **Cloudflared**, name it `immich-tunnel`, and copy the **Tunnel Token** (store it safely; never commit it to Git).
-3. **Add Public Hostname Route**:
-   - Subdomain: `photos` | Domain: `yourdomain.com`
-   - Service Type: `HTTP`
-   - URL: `immich_server:2283` (if `cloudflared` shares Immich's Docker network `immich_default`) or `http://host.docker.internal:2283` / `http://<SERVER_LAN_IP>:2283`.
-4. **Deploy `cloudflared` Container**:
-   - Create a `cloudflared` compose service (using an `.env` file excluded by `.gitignore` for `TUNNEL_TOKEN`):
+   - Select **Cloudflared**, name it `immich-tunnel`, and copy the **Tunnel Token** (store it safely; never commit to Git).
+3. **Configure Tunnel Ingress Rules via Version-Controlled `config.yml` (Recommended)**:
+   - Create `compose/cloudflared-config.yml` (tracked in Git, mounted read-only):
+     ```yaml
+     tunnel: <TUNNEL_ID>
+     credentials-file: /etc/cloudflared/credentials.json
+     ingress:
+       - hostname: photos.yourdomain.com
+         service: http://immich_server:2283
+       - hostname: status.yourdomain.com
+         service: http://uptime-kuma:3001
+       - service: http_status:404
+     ```
+   - Obtain `<TUNNEL_ID>` from Cloudflare Zero Trust → Networks → Tunnels → `immich-tunnel` (Overview tab).
+   - Download `credentials.json` from the same page (store securely; never commit to Git).
+   - *Alternative*: Dashboard-managed ingress (Networks → Tunnels → Edit → Public Hostnames) works but creates drift risk — no GitOps, no disaster recovery from code.
+   - **Rule 1**: Hostname `photos.yourdomain.com` → Service `http://immich_server:2283` (HTTP)
+   - **Rule 2**: Hostname `status.yourdomain.com` → Service `http://uptime-kuma:3001` (HTTP)
+   - **Catch-all**: `http_status:404` (reject unmatched hostnames)
+4. **Protect Uptime Kuma with Cloudflare Access**:
+   - Go to **Zero Trust → Access → Applications → Add an application** → **Self-hosted**.
+   - Application Domain: `status.yourdomain.com`
+   - Policy: **Email OTP** (send to your email) or **GitHub/Google OAuth** (if configured).
+   - This secures the disk health dashboard without exposing Uptime Kuma's login page.
+   - *Do not* add an Access policy for `photos.yourdomain.com` — it breaks Immich mobile background sync.
+5. **Deploy `cloudflared` Container via Docker Compose**:
+   - Use the project's `compose/compose.yaml` (see repository) which includes:
+     - Pinned image tag (e.g., `cloudflare/cloudflared:2024.12.0` — update via Dependabot/renovate)
+     - Health check endpoint (`http://localhost:2000/ready`)
+     - Resource limits (CPU/memory)
+     - Logging driver configuration
+     - Shared Docker network `immich_default` for Immich, `uptime-kuma_default` for Uptime Kuma
+   - The compose service references `${CLOUDFLARE_TUNNEL_TOKEN}` from `compose/.env` (excluded by `.gitignore`).
+   - Example service definition:
      ```yaml
      services:
        cloudflared:
-         image: cloudflare/cloudflared:latest
+         image: cloudflare/cloudflared:2024.12.0
          container_name: cloudflared
          restart: unless-stopped
-         command: tunnel --no-autoupdate run
+         command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
          environment:
            - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
          networks:
            - immich_default
+           - uptime-kuma_default
+         volumes:
+           - ./cloudflared-config.yml:/etc/cloudflared/config.yml:ro
+           - ./tunnel-credentials.json:/etc/cloudflared/credentials.json:ro
+         healthcheck:
+           test: ["CMD", "cloudflared", "tunnel", "healthcheck"]
+           interval: 30s
+           timeout: 10s
+           retries: 3
+           start_period: 60s
+         deploy:
+           resources:
+             limits:
+               cpus: '0.5'
+               memory: 128M
+         logging:
+           driver: "json-file"
+           options:
+             max-size: "10m"
+             max-file: "3"
+         # Optional: expose metrics for Prometheus scraping (bind to localhost only)
+         # ports:
+         #   - "127.0.0.1:2000:2000"
 
      networks:
        immich_default:
          external: true
+       uptime-kuma_default:
+         external: true
      ```
-   - Start it with `docker compose up -d` and verify `https://photos.yourdomain.com` loads Immich from a phone on cellular data (Wi-Fi off).
+6. **Start and Verify**:
+   - Ensure `compose/cloudflared-config.yml` and `compose/tunnel-credentials.json` exist (credentials.json is gitignored).
+   - Run `docker compose -f compose/compose.yaml up -d cloudflared`
+   - Verify `https://photos.yourdomain.com` loads Immich from a phone on cellular data (Wi-Fi off).
+   - Verify `https://status.yourdomain.com` prompts for Cloudflare Access email OTP.
+   - Check tunnel health in Cloudflare Zero Trust → Networks → Tunnels → `immich-tunnel` (should show "Healthy" with connector count > 0).
+   - Verify `docker compose -f compose/compose.yaml ps cloudflared` shows "healthy" status.
 
 ### Phase 2: Immich Mobile App Setup (Android & iOS)
 
-1. Install the **Immich** app on both phones (ensure app version matches your server's major version).
+1. Install the **Immich** app on both phones (ensure app version matches your server's major version — pin server image tag, e.g., `immich-server:v1.115.0`, and update mobile apps in lockstep).
 2. Sign in using `https://photos.yourdomain.com` (works anywhere, even with your DNS-filtering VPN active).
 3. Enable **Automatic URL Switching** in Immich App Settings → **Networking**:
    - Add your home Wi-Fi SSID(s).
@@ -265,11 +360,15 @@ Immich stores generated caches alongside originals. Even though photos also exis
    - Enable **2FA** on all user accounts.
    - Verify public registration is disabled.
 2. **Cloudflare WAF (Free Tier)**:
-   - Add a custom WAF rule in Cloudflare: block or challenge requests to `photos.yourdomain.com` where `ip.src.country` is not your home/travel country (be careful if traveling internationally).
+   - Add a custom WAF rule in Cloudflare: block or challenge requests to `photos.yourdomain.com` where `ip.src.country` is not your home country.
+   - **Travel mitigation**: Before traveling, either (a) add destination country to WAF allowlist, or (b) use Cloudflare Access with **Service Tokens** for the Immich mobile app — generate a token in Zero Trust → Access → Service Auth, configure the app to send `Authorization: Bearer <token>` header (bypasses WAF geo-block).
 3. **Uptime Kuma (`http://<SERVER_LAN_IP>:3001`)**:
    - Add an HTTP monitor for `https://photos.yourdomain.com/api/server/ping` (returns `{"res":"pong"}`) to alert you if the tunnel or Immich goes down.
    - **SMART Disk Health Monitoring**: `smartctl` cannot be queried directly over HTTP on its own, so use one of these two patterns:
-     - **Recommended (Zero extra containers — Uptime Kuma Push Monitor)**: Create a **Push** monitor in Uptime Kuma (with a 25-hour heartbeat interval) and run a daily `systemd` timer on the host that executes `smartctl -H <PRIMARY_DISK>`. On pass, it calls Uptime Kuma's push URL (`http://127.0.0.1:3001/api/push/<token>?status=up&msg=PASSED`). You get alerted both if SMART fails *and* if the check stops running.
+     - **Recommended (Zero extra containers — Uptime Kuma Push Monitor)**: Create a **Push** monitor in Uptime Kuma (with a 25-hour heartbeat interval) and run a daily `systemd` timer on the host that executes `smartctl -H <PRIMARY_DISK>`. On pass, it calls Uptime Kuma's push URL:
+       - From host: `http://<SERVER_LAN_IP>:3001/api/push/<token>?status=up&msg=PASSED`
+       - From container: `http://uptime-kuma:3001/api/push/<token>?status=up&msg=PASSED`
+       You get alerted both if SMART fails *and* if the check stops running.
      - **Optional (Full SMART Web UI over HTTPS)**: Deploy **Scrutiny** (`ghcr.io/analogj/scrutiny`) if you want a visual dashboard of temperatures, wear levels, and SMART attributes.
    - **Remote HTTPS Access to Uptime Kuma**: Expose `status.yourdomain.com` -> `http://uptime-kuma:3001` through the same `cloudflared` tunnel, protected by **Cloudflare Access** (e.g., email OTP) so you can check both Immich and disk health remotely over HTTPS.
 
@@ -279,10 +378,24 @@ Immich stores generated caches alongside originals. Even though photos also exis
 
 - [ ] Does remote access work on Android & iOS without disabling the phone's DNS-filtering VPN?
 - [ ] Does `cloudflared` avoid port `80`/`443` conflicts with Pi-hole and avoid opening router ports?
-- [ ] Is the 100 MB Cloudflare Free upload limit clearly accounted for?
+- [ ] Is the 100 MB Cloudflare Free upload limit clearly accounted for (LAN URL switching)?
 - [ ] Are live Postgres data files excluded in favor of consistent `pg_dump` / `backups/*.sql.gz` dumps?
 - [ ] Are all secrets and PII/local network details kept out of Git?
 - [ ] Is the off-site backup cost-minimized and client-side encrypted?
+- [ ] Does `cloudflared` use a pinned image tag (not `:latest`)?
+- [ ] Does `cloudflared` have a health check configured (native `cloudflared tunnel healthcheck`)?
+- [ ] Does `status.yourdomain.com` (Uptime Kuma) require Cloudflare Access authentication?
+- [ ] Does `photos.yourdomain.com` (Immich) **not** have Cloudflare Access (to allow mobile background sync)?
+- [ ] Is Cloudflare WAF configured with geo-blocking + rate limiting for `photos.yourdomain.com`?
+- [ ] Does the tunnel ingress route both `photos.yourdomain.com` → Immich and `status.yourdomain.com` → Uptime Kuma?
+- [ ] Is tunnel ingress defined in version-controlled `compose/cloudflared-config.yml` (not dashboard-only)?
+- [ ] Are `tunnel-credentials.json` and `cloudflared-config.yml` mounted read-only in compose?
+- [ ] Is there a documented travel mitigation for WAF geo-blocking (allowlist or Service Tokens)?
+- [ ] Does SMART push monitor use correct URL (`<SERVER_LAN_IP>:3001` from host, `uptime-kuma:3001` from container)?
+- [ ] Can you restore a single file and the DB dump from the B2 backup (`restic restore`)?
+- [ ] Does `restic check --read-data` pass (monthly data integrity verification)?
+- [ ] Does `cloudflared` container show "healthy" status in `docker compose ps`?
+- [ ] Is Immich server image pinned (e.g., `immich-server:v1.115.0`) matching mobile app version?
 
 ---
 
