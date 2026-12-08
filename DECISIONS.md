@@ -63,3 +63,58 @@ All significant architectural, tooling, security, and operational decisions for 
   1. Mark `001-immich-remote-access-and-backup.md` as **Approved** with an explicit **Implementation Progress** checklist tracking completed vs. pending phases.
   2. Codify PII/device sanitization rules, detailed multi-line commit messages, and `rg` (ripgrep) preference in `AGENTS.md`.
 - **Consequences**: Any LLM opening the repository has the exact current state and conventions without needing prior chat history.
+
+
+---
+
+## 2026-12-08T12:00:00-08:00 — Cloudflare Tunnel GitOps: Version-Controlled Ingress Config
+
+- **Context**: Expert review of Design Doc 001 identified that dashboard-only ingress management creates drift risk and no disaster recovery from code.
+- **Decision**: Define Cloudflare Tunnel ingress rules in a version-controlled `compose/cloudflared-config.yml` (tracked in Git, mounted read-only), with `tunnel-credentials.json` stored securely outside Git. Dashboard management is deprecated in favor of GitOps.
+- **Alternatives Considered**:
+  - Dashboard-only: Simpler initial setup but no version control, no PR review, no disaster recovery from repo.
+- **Consequences**: Ingress changes are reviewable, auditable, and redeployable from code. Requires managing `credentials.json` securely (gitignored).
+
+---
+
+## 2026-12-08T12:05:00-08:00 — Cloudflared Health Check: Native Command Over `wget`
+
+- **Context**: The `cloudflare/cloudflared` image is distroless/minimal and lacks `wget`/`curl`, making the documented HTTP health check unreliable.
+- **Decision**: Use `cloudflared tunnel healthcheck` (native subcommand, available in 2024.x+) as the Docker health check. Increase `start_period` to 60s for initial QUIC tunnel handshake.
+- **Alternatives Considered**:
+  - Install `curl` in custom image: Adds maintenance burden.
+  - HTTP probe to `/ready`: Fails if `curl`/`wget` absent.
+- **Consequences**: Reliable health checks without extra dependencies. Container marked healthy only when tunnel is fully connected.
+
+---
+
+## 2026-12-08T12:10:00-08:00 — WAF Geo-Blocking Travel Mitigation
+
+- **Context**: Cloudflare WAF geo-blocking (allow only home country) locks out the owner when traveling internationally.
+- **Decision**: Document two mitigations: (1) Pre-travel WAF allowlist update for destination country, or (2) Cloudflare Access **Service Tokens** for Immich mobile app — generate token in Zero Trust → Access → Service Auth, configure app to send `Authorization: Bearer <token>` header (bypasses WAF geo-block while maintaining protection).
+- **Alternatives Considered**:
+  - Disable geo-blocking when traveling: Reduces security posture.
+  - Tailscale for travel: Conflicts with phone DNS-filtering VPN slot.
+- **Consequences**: Maintains geo-blocking security while enabling legitimate travel access. Service Token approach is zero-touch once configured.
+
+---
+
+## 2026-12-08T12:15:00-08:00 — SMART Push Monitor URL for Containerized Uptime Kuma
+
+- **Context**: The `systemd` timer on the host calling `http://127.0.0.1:3001` fails when Uptime Kuma runs in a container (port not published on host loopback).
+- **Decision**: Use `http://<SERVER_LAN_IP>:3001` from host timers (requires Uptime Kuma port published on LAN interface) or `http://uptime-kuma:3001` from containerized timers. Document both patterns in Design Doc 001.
+- **Alternatives Considered**:
+  - Publish Uptime Kuma port 3001 on host: Works but exposes locally.
+  - Run timer in a container: Adds complexity.
+- **Consequences**: SMART monitoring works reliably regardless of deployment topology.
+
+---
+
+## 2026-12-08T12:20:00-08:00 — Pinned Image Tags for All Services
+
+- **Context**: Design Doc 001 used `:latest` for Immich and other services; expert review flagged this as a breaking-change risk.
+- **Decision**: Pin all Docker image tags to specific versions (e.g., `cloudflare/cloudflared:2024.12.0`, `immich-server:v1.115.0`, `pihole/pihole:2024.12`). Update via Dependabot/Renovate with automated PRs. Document version compatibility (Immich server major version must match mobile app).
+- **Alternatives Considered**:
+  - `:latest` with watchtower: Unpredictable upgrades, schema migration risks.
+- **Consequences**: Predictable, reviewable upgrades. Mobile app version lockstep documented.
+
