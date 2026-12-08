@@ -13,6 +13,7 @@ secrets/
 *credentials*.json
 *token*.json
 cloudflared/*.json
+compose/tunnel-credentials.json
 restic-password*
 
 # Runtime Data, Databases & Backups
