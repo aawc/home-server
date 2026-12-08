@@ -1,7 +1,16 @@
 # Design Document 001: Immich Remote Access & Low-Cost Off-Site Backup
 
-- **Status**: Proposed (Ready for Validation)
-- **Date**: 2026-12-07
+- **Status**: Approved (Ready for Implementation)
+- **Date**: 2026-12-07 (Approved 2026-12-08)
+
+### Implementation Progress
+- [x] Design document created, sanitized for public Git, and approved
+- [x] Immich admin account initialized (`isInitialized: true`, `isOnboarded: true`)
+- [ ] Phase 0: Install `smartmontools`, switch to wired Ethernet + router DHCP reservation, verify Immich automatic DB backups
+- [ ] Phase 1: Cloudflare DNS + `cloudflared` tunnel deployment
+- [ ] Phase 2: Immich mobile apps (Android & iOS) + `immich-go` Google Takeout migration
+- [ ] Phase 3: `restic` + Backblaze B2 off-site backup + `systemd` timer + restore drill
+- [ ] Phase 4: Immich 2FA + second user account, Cloudflare WAF, Uptime Kuma monitors (Immich ping + SMART Push)
 
 ---
 

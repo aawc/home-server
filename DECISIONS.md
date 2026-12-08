@@ -53,3 +53,13 @@ All significant architectural, tooling, security, and operational decisions for 
 - **Context**: Photos will continue to be backed up to Google Photos across multiple accounts while Immich serves as the unified, long-term personal archive and viewer across all accounts.
 - **Decision**: Retain the `restic` + Backblaze B2 off-site backup for Immich's originals and PostgreSQL database dumps (despite Google Photos also holding copies), and use **`immich-go`** for historical Google Takeout imports.
 - **Consequences**: Preserves full-resolution originals (even if Google Photos uses *Storage Saver*), unified multi-account albums/face tags, and EXIF/GPS metadata from Google Takeout `.json` sidecars, while avoiding duplicate imports. Requires verifying Immich sync completion before using Google Photos' *"Free up space"* on phones.
+
+---
+
+## 2026-12-08T00:30:00-08:00 — Design Doc 001 Approved & Repo Handoff Conventions
+
+- **Context**: Owner approved Design Doc 001, initialized the Immich admin account locally, and requested that all conversation state and conventions be persisted in repo files for seamless handoff to any LLM.
+- **Decision**:
+  1. Mark `001-immich-remote-access-and-backup.md` as **Approved** with an explicit **Implementation Progress** checklist tracking completed vs. pending phases.
+  2. Codify PII/device sanitization rules, detailed multi-line commit messages, and `rg` (ripgrep) preference in `AGENTS.md`.
+- **Consequences**: Any LLM opening the repository has the exact current state and conventions without needing prior chat history.

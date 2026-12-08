@@ -28,7 +28,7 @@ All AI assistants and contributors should read [`AGENTS.md`](./AGENTS.md) before
 
 ## Design Documents
 
-- [`001-immich-remote-access-and-backup.md`](./docs/design/001-immich-remote-access-and-backup.md) — Immich remote access (Cloudflare Tunnel) and low-cost off-site encrypted backup (`restic` + Backblaze B2).
+- [`001-immich-remote-access-and-backup.md`](./docs/design/001-immich-remote-access-and-backup.md) — **Approved**: Immich remote access (Cloudflare Tunnel) and low-cost off-site encrypted backup (`restic` + Backblaze B2). See the Implementation Progress checklist inside for current state.
 
 ### Planned Work
 
