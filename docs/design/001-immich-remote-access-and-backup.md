@@ -250,6 +250,10 @@ Immich stores generated caches alongside originals. Backing up only essential da
    - Add a custom WAF rule in Cloudflare: block or challenge requests to `photos.yourdomain.com` where `ip.src.country` is not your home/travel country (be careful if traveling internationally).
 3. **Uptime Kuma (`http://<SERVER_LAN_IP>:3001`)**:
    - Add an HTTP monitor for `https://photos.yourdomain.com/api/server/ping` (returns `{"res":"pong"}`) to alert you if the tunnel or Immich goes down.
+   - **SMART Disk Health Monitoring**: `smartctl` cannot be queried directly over HTTP on its own, so use one of these two patterns:
+     - **Recommended (Zero extra containers — Uptime Kuma Push Monitor)**: Create a **Push** monitor in Uptime Kuma (with a 25-hour heartbeat interval) and run a daily `systemd` timer on the host that executes `smartctl -H <PRIMARY_DISK>`. On pass, it calls Uptime Kuma's push URL (`http://127.0.0.1:3001/api/push/<token>?status=up&msg=PASSED`). You get alerted both if SMART fails *and* if the check stops running.
+     - **Optional (Full SMART Web UI over HTTPS)**: Deploy **Scrutiny** (`ghcr.io/analogj/scrutiny`) if you want a visual dashboard of temperatures, wear levels, and SMART attributes.
+   - **Remote HTTPS Access to Uptime Kuma**: Expose `status.yourdomain.com` -> `http://uptime-kuma:3001` through the same `cloudflared` tunnel, protected by **Cloudflare Access** (e.g., email OTP) so you can check both Immich and disk health remotely over HTTPS.
 
 ---
 
@@ -261,3 +265,9 @@ Immich stores generated caches alongside originals. Backing up only essential da
 - [ ] Are live Postgres data files excluded in favor of consistent `pg_dump` / `backups/*.sql.gz` dumps?
 - [ ] Are all secrets and PII/local network details kept out of Git?
 - [ ] Is the off-site backup cost-minimized and client-side encrypted?
+
+---
+
+## 9. Future Planned Work (Out of Scope for This Design)
+
+- **`002-pihole-router-dns.md` — Pi-hole as Primary LAN DNS for Google Router**: Configure the existing Docker Pi-hole container as the DNS resolver for the home Google router. Kept separate from this design to keep changes atomic; shares the **Phase 0 wired Ethernet** prerequisite (a LAN-wide DNS resolver should not depend on Wi-Fi).

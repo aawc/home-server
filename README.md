@@ -29,3 +29,7 @@ All AI assistants and contributors should read [`AGENTS.md`](./AGENTS.md) before
 ## Design Documents
 
 - [`001-immich-remote-access-and-backup.md`](./docs/design/001-immich-remote-access-and-backup.md) — Immich remote access (Cloudflare Tunnel) and low-cost off-site encrypted backup (`restic` + Backblaze B2).
+
+### Planned Work
+
+- `002-pihole-router-dns.md` — Configure the Docker Pi-hole instance as the primary DNS resolver for the home Google router.

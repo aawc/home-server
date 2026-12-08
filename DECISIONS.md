@@ -35,3 +35,13 @@ All significant architectural, tooling, security, and operational decisions for 
   - Cloudflare R2: 10 GB free tier, but $0.015/GB/mo is 2.5x more expensive than B2 above ~50 GB.
   - AWS S3 Glacier Deep Archive: ~$1/TB/mo storage, but 180-day minimum, high retrieval fees, and incompatible with standard `restic prune`.
 - **Consequences**: Minimal monthly cost (pennies/month for <100 GB), zero-knowledge encryption, automated daily snapshots. Requires safeguarding `RESTIC_PASSWORD` outside Git.
+
+---
+
+## 2026-12-07T23:38:00-08:00 — SMART Disk Monitoring & Separating Pi-hole Router DNS Scope
+
+- **Context**: Need remote visibility into `smartmontools` disk health (given the single-disk setup) and to decide whether configuring the Docker Pi-hole as the Google router's DNS resolver belongs in Design Doc 001.
+- **Decision**:
+  1. Monitor SMART health via **Uptime Kuma's Push monitor** fed by a daily host `systemd` timer running `smartctl -H`, optionally exposing Uptime Kuma at `status.yourdomain.com` via `cloudflared` behind **Cloudflare Access** for remote HTTPS viewing. (Deferring Scrutiny unless full SMART attribute graphs are needed later.)
+  2. Keep **Pi-hole + Google router DNS** out of Design Doc 001 and track it as a separate future design (`002-pihole-router-dns.md`).
+- **Consequences**: Zero extra containers needed for disk health alerting, and Design Doc 001 remains focused and atomic while noting wired Ethernet as a shared prerequisite for future LAN DNS hosting.
