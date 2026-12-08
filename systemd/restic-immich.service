@@ -1,0 +1,35 @@
+# Restic Immich Backup Service
+# =============================================================================
+# Runs daily encrypted backup of Immich data to Backblaze B2 via restic.
+# Requires /etc/restic/b2.env with credentials (chmod 600, root:root).
+# =============================================================================
+
+[Unit]
+Description=Restic backup for Immich (library, upload, profile, DB dumps)
+Documentation=https://restic.net/
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/restic/b2.env
+ExecStartPre=/bin/bash -c 'set -a && source /etc/restic/b2.env && set +a && restic unlock'
+ExecStart=/bin/bash -c '\
+  set -a && source /etc/restic/b2.env && set +a && \
+  restic backup \
+    ${IMMICH_DATA_DIR}/library \
+    ${IMMICH_DATA_DIR}/upload \
+    ${IMMICH_DATA_DIR}/profile \
+    ${IMMICH_DATA_DIR}/backups \
+  && restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune'
+ExecStartPost=/bin/bash -c 'set -a && source /etc/restic/b2.env && set +a && restic check --read-data-subset=5%'
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/etc/restic

@@ -1,0 +1,17 @@
+# Restic Immich Backup Timer
+# =============================================================================
+# Runs the restic-immich.service daily at 02:30 AM.
+# =============================================================================
+
+[Unit]
+Description=Daily Restic backup for Immich
+Requires=restic-immich.service
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=30m
+AccuracySec=1h
+
+[Install]
+WantedBy=timers.target
