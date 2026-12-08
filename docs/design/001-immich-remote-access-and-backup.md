@@ -11,6 +11,7 @@
 2. **No Tailscale on Phones**: Both phones run a separate local "VPN" app to filter unsafe domains (e.g., NextDNS, AdGuard, RethinkDNS). Because Android and iOS only permit **one active VPN slot** at a time, Tailscale cannot be kept active on the phones.
 3. **Domain Available**: The owner owns a domain name and can use it for HTTPS remote access.
 4. **Ultra-Low-Cost Off-Site Backup**: Back up the photo library and Immich database to a remote server for as little dollar cost as possible, with client-side encryption.
+5. **Coexistence with Multi-Account Google Photos**: Keep photos in Google Photos across multiple Google accounts as well, while using Immich as the unified, long-term personal archive and viewer across all of those accounts.
 
 ---
 
@@ -36,6 +37,7 @@
 3. **Router / ISP**: Opening inbound ports `80`/`443` on the home router is undesirable (and the ISP may use CGNAT or a dynamic IP). Furthermore, host ports `80` and `443` are already bound by Pi-hole.
 4. **Library Size**: Total `/` usage is currently ~36 GiB, so the photo/video library is assumed to be small initially (< 100 GiB) and likely to grow to ~100 GiB–1 TiB over time.
 5. **Existing Immich Data**: `<IMMICH_DIR>/{library,postgres,.env}` already contains live state and must be preserved—not overwritten.
+6. **Multi-Account Google Photos**: Existing historical photos live across multiple Google Photos accounts (to be consolidated into Immich), and phones will continue backing up to both Google Photos and Immich.
 
 ---
 
@@ -99,7 +101,7 @@ Run `cloudflared` in Docker on the home server and expose `photos.yourdomain.com
 
 ### 5.1 What to Back Up (and What to Skip)
 
-Immich stores generated caches alongside originals. Backing up only essential data keeps cloud storage costs minimal:
+Immich stores generated caches alongside originals. Even though photos also exist across Google Photos accounts, **Immich is your unified, full-resolution master archive** (Google Photos does not preserve Immich's consolidated multi-account timeline, albums, face tags, or original quality if any Google account uses *Storage Saver*). Backing up only essential data keeps cloud storage costs minimal:
 
 - **MUST back up**:
   1. `UPLOAD_LOCATION/library/` (organized original photos/videos)
@@ -150,6 +152,11 @@ Immich stores generated caches alongside originals. Backing up only essential da
    - Immich is already running at `<IMMICH_DIR>`. Do not recreate or wipe its volumes. Also note the `immich_server:v3` floating tag—pinning exact version tags (and reading release notes before upgrading) prevents surprise breaking schema changes.
 8. **Exposed Service Security**:
    - Enable **2FA/MFA** on all user accounts, use long unique passwords, and verify user registration is disabled in Immich Administration settings.
+9. **Running Google Photos + Immich Side-by-Side**:
+   - **"Free up space" trap**: Using *Free up space* in the Google Photos mobile app deletes local photos from the phone. If Immich hasn't finished uploading them yet, Immich will miss them—always confirm Immich sync is complete first.
+   - **Google Takeout metadata**: When importing historical photos from multiple Google accounts, never import raw Google Takeout zips directly (dates/locations live in `.json` sidecars). Use **`immich-go`** to merge sidecar metadata, preserve albums, and deduplicate across accounts.
+   - **Original Quality vs. Storage Saver**: If any Google account uses *Storage Saver* (compressed), Immich holds the only full-resolution copy—making the `restic` + B2 backup essential.
+   - **No two-way deletion sync**: Deleting a photo in Google Photos does not delete it in Immich (and vice versa).
 
 ---
 
@@ -209,6 +216,8 @@ Immich stores generated caches alongside originals. Backing up only essential da
    - Set **Local Server URL**: `http://<SERVER_LAN_IP>:2283`
    - Set **External Server URL**: `https://photos.yourdomain.com`
    - *Result*: Fast local uploads at home (and no 100 MB limit for 4K videos), seamless HTTPS access away from home.
+4. **Consolidate Existing Google Photos Accounts (One-Time Migration)**:
+   - Export each Google Photos account via **Google Takeout** and import using **`immich-go`** (`immich-go upload from-google-photos ...`), which merges `.json` sidecar EXIF/GPS/album metadata and deduplicates across accounts. Use Immich **Partner Sharing** between your and your wife's Immich accounts if you want separate logins with a shared view.
 
 ### Phase 3: Off-Site Encrypted Backups (`restic` + Backblaze B2)
 

@@ -45,3 +45,11 @@ All significant architectural, tooling, security, and operational decisions for 
   1. Monitor SMART health via **Uptime Kuma's Push monitor** fed by a daily host `systemd` timer running `smartctl -H`, optionally exposing Uptime Kuma at `status.yourdomain.com` via `cloudflared` behind **Cloudflare Access** for remote HTTPS viewing. (Deferring Scrutiny unless full SMART attribute graphs are needed later.)
   2. Keep **Pi-hole + Google router DNS** out of Design Doc 001 and track it as a separate future design (`002-pihole-router-dns.md`).
 - **Consequences**: Zero extra containers needed for disk health alerting, and Design Doc 001 remains focused and atomic while noting wired Ethernet as a shared prerequisite for future LAN DNS hosting.
+
+---
+
+## 2026-12-08T00:11:00-08:00 — Multi-Account Google Photos Coexistence & `immich-go`
+
+- **Context**: Photos will continue to be backed up to Google Photos across multiple accounts while Immich serves as the unified, long-term personal archive and viewer across all accounts.
+- **Decision**: Retain the `restic` + Backblaze B2 off-site backup for Immich's originals and PostgreSQL database dumps (despite Google Photos also holding copies), and use **`immich-go`** for historical Google Takeout imports.
+- **Consequences**: Preserves full-resolution originals (even if Google Photos uses *Storage Saver*), unified multi-account albums/face tags, and EXIF/GPS metadata from Google Takeout `.json` sidecars, while avoiding duplicate imports. Requires verifying Immich sync completion before using Google Photos' *"Free up space"* on phones.
