@@ -10,7 +10,7 @@ This file provides standing instructions for **any** AI/LLM coding assistant wor
    - **NEVER store secrets in plaintext or PII/device-specific details.** Assume this repository will be pushed to a **public** GitHub repository.
      - Use `.env.example` templates with placeholder values (e.g., `CHANGEME_STRONG_PASSWORD`).
      - Keep actual `.env`, API tokens, tunnel credentials, SSH keys, and encryption passwords out of Git (enforced by `.gitignore`).
-     - Do not commit hostnames, usernames, owner names, LAN IPs, network interface names, or exact hardware identifiers; use placeholders (e.g., `<SERVER_LAN_IP>`, `<IMMICH_DIR>`, `<PRIMARY_DISK>`).
+     - Do not commit hostnames, usernames, owner names, LAN IPs, network interface names, or exact hardware identifiers **in design docs, configs, or scripts**; use placeholders (e.g., `<SERVER_LAN_IP>`, `<IMMICH_DIR>`, `<PRIMARY_DISK>`). The LICENSE copyright line is an exception.
 
 2. **Design-First Workflow**
    - Every architectural or infrastructure change must be accompanied by a design document in `docs/design/` (numbered sequentially, e.g., `001-immich-remote-access-and-backup.md`).

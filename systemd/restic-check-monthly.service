@@ -1,0 +1,31 @@
+# Monthly Full Restic Integrity Check
+# =============================================================================
+# Runs `restic check --read-data` monthly (more thorough than the daily
+# 5% subset check in restic-immich.service). Install alongside the daily
+# backup units.
+# =============================================================================
+
+[Unit]
+Description=Monthly full restic repository integrity check
+Documentation=https://restic.net/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=restic-backup
+Group=restic-backup
+EnvironmentFile=/etc/restic/b2.env
+CacheDirectory=restic
+StateDirectory=restic
+TimeoutStartSec=8h
+ExecStart=/bin/bash -c 'restic check --read-data'
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/etc/restic

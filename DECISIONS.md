@@ -140,3 +140,24 @@ All significant architectural, tooling, security, and operational decisions for 
   3. Keep host `systemd-resolved` upstreams independent of Pi-hole (drop-in template, never hand-edit `/etc/resolv.conf`); give `cloudflared` explicit independent `dns:` so a Pi-hole outage cannot cascade into a tunnel outage.
   4. Treat Google Custom DNS mechanism (DHCP-handed vs router-forwarded, possible mandatory Secondary DNS) and rollback propagation (lease/TTL) as verify-empirically items in Phases 2–3; create the Uptime Kuma DNS monitor before cutover.
 - **Consequences**: Repo-side hardening is implemented and validated (`docker compose config`, live audit script run); physical steps (wired Ethernet, router DNS change, verification, rollback drill) remain pending and are tracked in Design 002's Implementation Progress. Pi-hole config backup gap and log-growth bounds are documented in Design 002 §4.8.
+
+
+---
+
+## 2026-12-08T18:00:00-08:00 -- LICENSE Copyright Holder & skills/ Directory
+
+- **Context**: `SECURITY-REVIEW.md` (M8) noted the LICENSE contains a personal
+  name ("Varun Khaneja") while `AGENTS.md` section 13 forbids committing owner
+  names/PII. Also, `skills/system/run-workflow/SKILL.md` is vendored Zed
+  agent tooling unrelated to infrastructure.
+- **Decision**:
+  1. **LICENSE**: Keep the personal name for copyright validity (MIT requires
+     a copyright holder). `AGENTS.md` section 13 is updated to clarify: "Do not
+     commit hostnames, usernames, owner names, LAN IPs, network interface
+     names, or exact hardware identifiers **in design docs, configs, or
+     scripts**; the LICENSE copyright line is an exception."
+  2. **skills/**: Remove `skills/system/run-workflow/` from the public repo.
+     It is generic agent tooling, not infrastructure. If needed, it can be
+     re-installed from the Zed registry.
+- **Consequences**: LICENSE remains valid; repo no longer ships unrelated
+  agent skills; AGENTS.md sanitization rule clarified.
