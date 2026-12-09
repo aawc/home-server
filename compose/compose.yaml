@@ -33,8 +33,9 @@ services:
   # Cloudflare Tunnel (remote HTTPS access for Immich & Uptime Kuma)
   # ---------------------------------------------------------------------------
   cloudflared:
-    # Not yet deployed live; verify tag exists before pulling, then pin digest.
-    image: cloudflare/cloudflared:2024.12.0
+    # Deployed live from this file. Pinned by digest (2026-12-09 bump
+    # from stale 2024.12.0; SECURITY-REVIEW-2026-12-09 M6).
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
     container_name: cloudflared
     restart: unless-stopped
     # Single auth mode (SECURITY-REVIEW H3): credentials-file + local config.
@@ -80,7 +81,7 @@ services:
   # Digest-pinned to the live deployment (2026-12-08). Update deliberately:
   # back up DB first (docs/upgrade-procedure.md), read release notes.
   immich_server:
-    image: ghcr.io/immich-app/immich-server:v3@sha256:7c489add298fc2f92cda4c777de6462aa206877e04087b815f62c7664af0b53b
+    image: ghcr.io/immich-app/immich-server:v3@sha256:fc880c1bf665b4aab1e74c15e56ab871225989cd546536e6b77e771869af06bd
     container_name: immich_server
     restart: unless-stopped
     environment:
@@ -110,6 +111,8 @@ services:
         condition: service_healthy
       immich_redis:
         condition: service_healthy
+    # NOTE: wget availability in the pinned image is unverified
+    # (SECURITY-REVIEW-2026-12-09 L2) - test at C1 migration.
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:2283/api/server/ping"]
       interval: 30s
@@ -129,7 +132,7 @@ services:
       - no-new-privileges:true
 
   immich_machine_learning:
-    image: ghcr.io/immich-app/immich-machine-learning:v3@sha256:8adebf414256f6e4f837bfbb66fa94f14f4da7260e3a1d65cbba49e4e35d8764
+    image: ghcr.io/immich-app/immich-machine-learning:v3@sha256:739405742a79bd7447227c553bb62ed5491aa36acf00bc667af7f9c93b6fae91
     container_name: immich_machine_learning
     restart: unless-stopped
     environment:
@@ -239,6 +242,8 @@ services:
       - FTLCONF_dhcp_active=false
       # Privacy: 1 = anonymize client IPs in logs (Design 002 §4.8)
       - FTLCONF_misc_privacyLevel=${PIHOLE_PRIVACY_LEVEL:-1}
+      # FTL DB retention in days (live default was 91; set deliberately)
+      - FTLCONF_misc_maxDBdays=${PIHOLE_MAX_DB_DAYS:-30}
     volumes:
       - ${IMMICH_DATA_DIR:?IMMICH_DATA_DIR is required}/pihole/etc:/etc/pihole
       - ${IMMICH_DATA_DIR:?IMMICH_DATA_DIR is required}/pihole/dnsmasq:/etc/dnsmasq.d
@@ -280,11 +285,13 @@ services:
   # Uptime Kuma (monitoring & alerting)
   # ---------------------------------------------------------------------------
   uptime-kuma:
-    image: louislam/uptime-kuma:2@sha256:7554dba313c84e44fee921ef3b5626ba1c711e412e82815e8c957517026112a9
+    image: louislam/uptime-kuma:2@sha256:d4cc60d8f4f2b103425ae4206ddbb2f2cc8f01b3280c7b9f9b4f1a5dc9eb279e
     container_name: uptime-kuma
     restart: unless-stopped
     environment:
       - TZ=${TZ:-UTC}
+      # DB files (password hash) must not be world-readable (H2)
+      - UMASK=0077
     volumes:
       - ${IMMICH_DATA_DIR:?IMMICH_DATA_DIR is required}/uptime-kuma:/app/data
     # LAN-IP bind only (SECURITY-REVIEW C2/H7): remote access via cloudflared

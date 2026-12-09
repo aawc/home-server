@@ -399,6 +399,19 @@ docker network create pihole_default
 across `docker compose down/up` and isolate service groups (e.g., Postgres
 is on `immich_backend`, not shared with `cloudflared`).
 
+> **⚠️ Live-deployment drift warning (SECURITY-REVIEW-2026-12-09 C1):**
+> On the current host, Immich/Kuma/Pi-hole run from separate compose
+> projects under `/home/<USER>/docker-compose/…`, **not** from this
+> repo's `compose/compose.yaml` (only `cloudflared` runs from the repo
+> file). This Phase 3 is the fresh-install path. **Never run
+> `docker compose up` from this repo against a host with a live stack
+> until the C1 source-of-truth migration is done** — it would start a
+> second stack with template secrets and an empty database. For live
+> updates use `scripts/docker-autoupdate.sh` (Ongoing Maintenance).
+> Pre-flight before any `up`: `grep -E 'CHANGEME' compose/.env` must
+> print nothing (replace every placeholder first — `${VAR:?}` guards
+> only reject *empty* values, not `CHANGEME…` templates, M2).
+
 ### 3.2 Pull Images First
 ```bash
 cd ~/home-server/compose

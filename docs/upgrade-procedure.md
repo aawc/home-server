@@ -3,6 +3,16 @@
 This document describes the safe upgrade process for all components of the
 home server. **Always back up before upgrading** — see `docs/disaster-recovery.md`.
 
+> **⚠️ Live-deployment drift warning (SECURITY-REVIEW-2026-12-09 C1):**
+> Live Immich/Kuma/Pi-hole run from `/home/<USER>/docker-compose/…`
+> projects, not this repo's `compose/compose.yaml` (only `cloudflared`
+> does). The per-component `docker compose -f compose/compose.yaml`
+> commands below apply to a fresh install from this repo. On a host
+> with a live stack, upgrade via the live project files (or the daily
+> `docker-autoupdate` timer) and re-pin the digests below from
+> `docker images --digests` afterwards. Never `up` the repo stack
+> against a live host until the C1 migration is done.
+
 ## General Principles
 
 1. **Read release notes first** — especially for Immich (DB migrations),

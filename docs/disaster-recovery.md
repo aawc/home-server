@@ -3,6 +3,14 @@
 This document describes how to recover the home server from various failure
 scenarios. **Read this before you need it.**
 
+> **⚠️ Live-deployment drift warning (SECURITY-REVIEW-2026-12-09 C1/M4):**
+> Live services run from `/home/<USER>/docker-compose/…`, not this
+> repo's `compose/compose.yaml` (only `cloudflared` does). Paths,
+> usernames, and compose commands below describe the repo layout;
+> translate them to the live layout (see the live-path notes in
+> SETUP-GUIDE §5.2) before executing during an incident. Never start
+> the repo stack against a host whose live stack was merely stopped.
+
 ## Recovery Order (Critical)
 
 If the entire host is lost (disk failure, theft, ransomware), restore in

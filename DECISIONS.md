@@ -201,3 +201,25 @@ All significant architectural, tooling, security, and operational decisions for 
   on update are forward-only, so completing restic backups (Phase 5)
   promptly remains important. Logs via `journalctl -u docker-autoupdate`;
   disable with `systemctl disable --now docker-autoupdate.timer`.
+
+---
+
+## 2026-12-08T22:38:22-08:00 — Repo Compose Is a Target-State Template Until C1 Migration
+
+- **Context**: SECURITY-REVIEW-2026-12-09 C1: live Immich/Kuma/Pi-hole run
+  from separate floating-tag projects outside the repo; repo digest pins
+  went stale within 24h of the 2026-12-09 live pull, repo `.env` still holds
+  `CHANGEME` placeholders (which satisfy `${VAR:?}`), and guide/upgrade/DR
+  docs instructed deploying the repo file against the live host.
+- **Decision**: Until a deliberate source-of-truth migration (live data/env
+  moved into repo layout, one controlled recreate per service), treat repo
+  `compose.yaml` as a target-state template: drift banners in SETUP-GUIDE
+  Phase 3, upgrade-procedure, and disaster-recovery; `CHANGEME` pre-flight
+  grep before any `up`; re-pin digests from live images after every live
+  pull (refreshed 2026-12-09: Immich/Kuma; cloudflared bumped
+  2024.12.0 → 2026.12.0 digest-pinned, M6). Live updates go through the
+  live projects / `docker-autoupdate.sh`, never repo `up`.
+- **Consequences**: The documented footgun (second stack, placeholder
+  secrets, empty DB) is blocked by warnings + pre-flight; pins are current
+  as of 2026-12-09 but will drift again on the next live pull until the
+  migration lands — re-pin in the same session as any live update.
