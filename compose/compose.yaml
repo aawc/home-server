@@ -54,12 +54,11 @@ services:
     read_only: true
     tmpfs:
       - /tmp
-    healthcheck:
-      test: ["CMD", "cloudflared", "tunnel", "healthcheck"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
+    # No healthcheck: `cloudflared tunnel healthcheck` needs origin-cert
+    # REST API auth (cert.pem), which credentials-file mode does not mount;
+    # it always exits 1 ("Use cloudflared tunnel run to start tunnel")
+    # even while serving traffic. Monitor via Uptime Kuma HTTP monitors
+    # on https://photos.<DOMAIN>/api/server/ping instead (guide 5.7).
     deploy:
       resources:
         limits:
