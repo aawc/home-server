@@ -322,11 +322,21 @@ without opening any router ports.
 
 5. **Do not** add a Cloudflare Access policy for `photos.yourdomain.com`
    (breaks Immich mobile background sync). **Do** add one for
-   `status.yourdomain.com`:
-   - Zero Trust → Access → Applications → **Add an application** → **Self-hosted**
-   - Application Domain: `status.yourdomain.com`
-   - Policy: **Email OTP** (send to your email)
-   - Save.
+   `status.yourdomain.com` — do step 6 (DNS) first. Cloudflare renamed
+   this section; current labels (older UI in parentheses):
+   - Go to the Zero Trust dashboard (`one.dash.cloudflare.com`), then
+     **Access controls → Applications** (formerly Access → Applications).
+     If you cannot find it, use the dashboard search bar for "Applications".
+   - **Create application** (formerly "Add an application") → **Self-hosted**
+   - Application name: e.g. `Uptime Kuma Status` (required in current UI)
+   - Application domain: subdomain `status`, domain `<DOMAIN>`
+     (two fields in current UI, one hostname field in older UI)
+   - Next → Add a policy: name e.g. `Allow my email`, action **Allow**,
+     Include rule: selector **Emails**, value = your email address.
+     Login uses One-time PIN (email OTP) when that login method is
+     enabled (Zero Trust → Settings → Authentication → Login methods →
+     One-time PIN; on by default for new accounts).
+   - Save / Create.
 
 6. Create the DNS records (required — the ingress file alone does not
    create DNS; this adds proxied CNAMEs `photos.<DOMAIN>` and
