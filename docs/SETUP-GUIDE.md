@@ -305,7 +305,14 @@ without opening any router ports.
    record the Tunnel ID in `.env` as `CLOUDFLARE_TUNNEL_ID`:
    ```bash
    cp ~/.cloudflared/<TUNNEL_ID>.json ~/home-server/compose/tunnel-credentials.json
+   sudo chown 65532:65532 ~/home-server/compose/tunnel-credentials.json
+   sudo chmod 600 ~/home-server/compose/tunnel-credentials.json
    ```
+   The `chown` is required: the compose `cloudflared` container runs as
+   uid 65532 (`nonroot`) and refuses a credentials file owned by your
+   host user (`couldn't read tunnel credentials ... permission denied`
+   crash-loop; `chmod 644` does not fix it — ownership must match).
+   Afterwards the file is owned by 65532, so inspect/copy it with `sudo`.
 4. Ingress is defined in `compose/cloudflared-config.yml` (rendered in
    §2.3) — no dashboard Public Hostnames needed for locally-managed tunnels.
    **Do not** use the dashboard's Networks → Tunnels → *Add a public
