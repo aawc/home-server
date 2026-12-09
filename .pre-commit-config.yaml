@@ -11,3 +11,13 @@ repos:
       - id: check-yaml
       - id: end-of-file-fixer
       - id: trailing-whitespace
+  # Stock gitleaks has no RFC1918 rule; block literal LAN IPs (AGENTS.md
+  # placeholder rule). Same script runs in CI (.github/workflows/security.yml).
+  - repo: local
+    hooks:
+      - id: check-no-lan-ip
+        name: Block literal private LAN IPs
+        entry: scripts/check-no-lan-ip.sh
+        language: system
+        pass_filenames: false
+        always_run: true

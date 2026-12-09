@@ -42,3 +42,10 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
           shellcheck --severity=error scripts/*.sh
+
+  no-lan-ip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Block literal private LAN IPs (AGENTS.md placeholder rule)
+        run: scripts/check-no-lan-ip.sh
