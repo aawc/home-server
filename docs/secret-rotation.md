@@ -77,8 +77,7 @@ and updating DNS. Rotate if the JSON file is exposed.
 # 3. Create a new tunnel, download new credentials.json
 # 4. Place at compose/tunnel-credentials.json (gitignored)
 # 5. Re-render cloudflared-config.yml with new tunnel ID
-envsubst < compose/cloudflared-config.yml > compose/cloudflared-config.yml.rendered
-mv compose/cloudflared-config.yml.rendered compose/cloudflared-config.yml
+envsubst < compose/cloudflared-config.yml.example > compose/cloudflared-config.yml
 # 6. Restart cloudflared
 docker compose -f compose/compose.yaml up -d cloudflared
 # 7. Verify tunnel healthy in Cloudflare dashboard

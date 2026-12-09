@@ -365,9 +365,11 @@ without opening any router ports.
    logged in with (nameservers not yet pointing at Cloudflare).
 
 ### 2.3 Render the Tunnel Config
-The config file uses `${VAR}` placeholders for `envsubst`. `envsubst`
-reads **shell environment variables, not `.env`** — export them first,
-or they will be replaced with empty strings:
+The template `cloudflared-config.yml.example` (tracked in Git) uses
+`${VAR}` placeholders; render it to `cloudflared-config.yml`
+(**gitignored** — it contains your real domain, never commit it).
+`envsubst` reads **shell environment variables, not `.env`** — export
+them first, or they will be replaced with empty strings:
 ```bash
 cd ~/home-server/compose
 # bash/zsh:
@@ -375,8 +377,7 @@ set -a; source .env; set +a
 # fish instead:
 set -x DOMAIN (grep '^DOMAIN=' .env | string replace 'DOMAIN=' '')
 set -x CLOUDFLARE_TUNNEL_ID (grep '^CLOUDFLARE_TUNNEL_ID=' .env | string replace 'CLOUDFLARE_TUNNEL_ID=' '')
-envsubst < cloudflared-config.yml > cloudflared-config.yml.rendered
-mv cloudflared-config.yml.rendered cloudflared-config.yml
+envsubst < cloudflared-config.yml.example > cloudflared-config.yml
 cat cloudflared-config.yml
 ```
 Verify the rendered file has your actual tunnel ID and domain (no

@@ -161,3 +161,22 @@ All significant architectural, tooling, security, and operational decisions for 
      re-installed from the Zed registry.
 - **Consequences**: LICENSE remains valid; repo no longer ships unrelated
   agent skills; AGENTS.md sanitization rule clarified.
+
+---
+
+## 2026-12-08T22:33:51-08:00 — Rendered Cloudflare Tunnel Config Is Gitignored
+
+- **Context**: The guide rendered `compose/cloudflared-config.yml` in place
+  over the tracked template, leaving the working tree permanently dirty with
+  the real domain/tunnel ID and risking an accidental commit of deployment-
+  specific values (AGENTS.md sanitization rule). The live container mounts
+  the rendered file, so its on-disk content must not change.
+- **Decision**: Track only `compose/cloudflared-config.yml.example`
+  (placeholders); gitignore the rendered `compose/cloudflared-config.yml`
+  (same pattern as `.env.example` → `.env`). Render with
+  `envsubst < compose/cloudflared-config.yml.example > compose/cloudflared-config.yml`.
+  Supersedes the template handling in the 2026-12-08 tunnel GitOps decision;
+  ingress itself remains version-controlled via the template.
+- **Consequences**: Rendered config can never be committed accidentally;
+  fresh clones copy/render from the template; live container path/content
+  unchanged (no recreate needed).

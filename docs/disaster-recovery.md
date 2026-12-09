@@ -87,9 +87,8 @@ curl -f http://localhost:2283/api/server/ping
    ```bash
    # Place the offline-backed-up tunnel-credentials.json
    cp /path/to/offline/tunnel-credentials.json compose/
-   # Render cloudflared-config.yml with real values
-   envsubst < compose/cloudflared-config.yml > compose/cloudflared-config.yml.rendered
-   mv compose/cloudflared-config.yml.rendered compose/cloudflared-config.yml
+   # Render cloudflared-config.yml (gitignored) from the tracked template
+   envsubst < compose/cloudflared-config.yml.example > compose/cloudflared-config.yml
    ```
 
 5. **Create required networks** (external in compose):

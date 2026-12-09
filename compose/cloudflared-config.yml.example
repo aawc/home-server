@@ -1,12 +1,13 @@
-# Cloudflare Tunnel Ingress Configuration
+# Cloudflare Tunnel Ingress Configuration (TEMPLATE)
 # =============================================================================
-# Tracked in Git, mounted read-only into the cloudflared container.
-# The tunnel-credentials.json (gitignored) must be placed alongside this file.
-#
-# IMPORTANT: This file uses ${VAR} syntax for envsubst rendering at deploy time.
-# Run: envsubst < compose/cloudflared-config.yml > compose/cloudflared-config.yml.rendered
-# Then: mv compose/cloudflared-config.yml.rendered compose/cloudflared-config.yml
-# Obtain values from Cloudflare Zero Trust -> Networks -> Tunnels -> immich-tunnel.
+# This .example template is tracked in Git. Render it to
+# compose/cloudflared-config.yml (gitignored, never commit - it contains
+# your real domain and tunnel ID), which compose mounts read-only:
+#   envsubst < compose/cloudflared-config.yml.example > compose/cloudflared-config.yml
+# (export DOMAIN and CLOUDFLARE_TUNNEL_ID from compose/.env first - see
+# docs/SETUP-GUIDE.md section 2.3.)
+# The tunnel-credentials.json (gitignored) must be placed alongside the
+# rendered file.
 # Single auth mode: credentials-file only. Do NOT set TUNNEL_TOKEN in compose
 # (token mode is remotely managed and overrides this local ingress).
 # =============================================================================

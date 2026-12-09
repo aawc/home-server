@@ -230,7 +230,7 @@ Immich stores generated caches alongside originals. Even though photos also exis
    - Go to **Cloudflare Zero Trust** (free tier) → **Networks → Tunnels → Create a tunnel**.
    - Select **Cloudflared**, name it `immich-tunnel`, and copy the **Tunnel Token** (store it safely; never commit to Git).
 3. **Configure Tunnel Ingress Rules via Version-Controlled `config.yml` (Recommended)**:
-   - Create `compose/cloudflared-config.yml` (tracked in Git, mounted read-only):
+   - Create template `compose/cloudflared-config.yml.example` (tracked in Git); render it to `compose/cloudflared-config.yml` (gitignored, mounted read-only):
      ```yaml
      tunnel: <TUNNEL_ID>
      credentials-file: /etc/cloudflared/credentials.json
@@ -304,7 +304,7 @@ Immich stores generated caches alongside originals. Even though photos also exis
          external: true
      ```
 6. **Start and Verify**:
-   - Ensure `compose/cloudflared-config.yml` and `compose/tunnel-credentials.json` exist (credentials.json is gitignored).
+   - Ensure rendered `compose/cloudflared-config.yml` (from the `.example` template) and `compose/tunnel-credentials.json` exist (both gitignored).
    - Run `docker compose -f compose/compose.yaml up -d cloudflared`
    - Verify `https://photos.yourdomain.com` loads Immich from a phone on cellular data (Wi-Fi off).
    - Verify `https://status.yourdomain.com` prompts for Cloudflare Access email OTP.
