@@ -223,3 +223,30 @@ All significant architectural, tooling, security, and operational decisions for 
   secrets, empty DB) is blocked by warnings + pre-flight; pins are current
   as of 2026-12-09 but will drift again on the next live pull until the
   migration lands — re-pin in the same session as any live update.
+
+---
+
+## 2026-12-08T22:55:14-08:00 — Live LAN-Bind Hardening Applied; Repo Compose Stays Target-State
+
+- **Context**: SECURITY-REVIEW C2/H1/H2 and SECURITY-REVIEW-2026-12-09
+  H1/H2/M6. Live Immich/Kuma/Pi-hole published on 0.0.0.0 (bypassing
+  Cloudflare Access/WAF and ufw via Docker DNAT), Pi-hole admin password
+  was a literal in the live compose file, secret files were world-readable,
+  and cloudflared was pinned to a stale 2024.12.0 image.
+- **Decision**: Harden the LIVE projects in place (not the repo stack):
+  bind 2283/3001/53/443 to the server LAN IP only, drop Pi-hole :80,
+  move the Pi-hole password into a mode-600 .env and rotate it, chmod
+  600 live env/compose files and the Kuma DB, restrict DB dumps to
+  600 in a 750 directory, and bump live cloudflared to the digest-pinned
+  2026.12.0. Repo compose remains the target-state template until the
+  C1 migration (see previous entry); live updates flow through the live
+  projects and docker-autoupdate.sh.
+- **Consequences**: LAN/Wi-Fi/IoT devices can no longer reach admin UIs
+  over cleartext HTTP on all interfaces; remote access still works via
+  the tunnel (verified: photos pong, status Access 302). The server LAN
+  IP must keep its DHCP reservation on the Google router or the binds
+  break. Rendered cloudflared-config.yml must stay readable by uid
+  65532 (644; it contains no secrets) - a 600 host-owned copy crash-loops
+  the tunnel, and a stale bind mount needs --force-recreate to pick up
+  permission changes. The pre-hardening Pi-hole backup containing the
+  old literal password was deleted after verification.

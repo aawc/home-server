@@ -5,7 +5,15 @@
 - **Scope**: Entire repository at `c6ba350` + Design 002 execution commits (`740ae48`…`744db0a`): `AGENTS.md`, `README.md`, `DECISIONS.md`, `.gitignore`, `docs/REVIEW.md`, `docs/design/001…`, `docs/design/002…`, `compose/`, `systemd/`, `scripts/`
 - **Companion docs**: [`REVIEW.md`](./REVIEW.md) (general repo review), [`design/002-pihole-router-dns.md`](./design/002-pihole-router-dns.md) Appendix A (Pi-hole-specific findings F1–F10, already fixed repo-side)
 
-> **Status**: Review only — no fixes are applied by this document. Each finding lists a concrete remediation; implement via the normal design-doc + atomic-commit workflow. Items already corrected in Design 002 (Docker-vs-`ufw`, Pi-hole v5/v6 drift, plain upstreams/DNSSEC, rogue-DHCP `67`) are referenced only where they extend to other services.
+> **Status (updated 2026-12-09)**: Remediation largely applied repo-side
+> (atomic commits `e3da5a2`..`3ef96ff` plus live LAN-bind hardening).
+> Per-finding status is tracked in the Remediation Status section of
+> [`SECURITY-REVIEW-2026-12-09.md`](./SECURITY-REVIEW-2026-12-09.md).
+> Still open (user/sudo/dashboard-gated): C1 live migration, C3 B2 Object
+> Lock, restic/timer live installs, external dead-man account. Items
+> already corrected in Design 002 (Docker-vs-`ufw`, Pi-hole v5/v6 drift,
+> plain upstreams/DNSSEC, rogue-DHCP `67`) are referenced only where they
+> extend to other services.
 
 ---
 
