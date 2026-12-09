@@ -14,6 +14,10 @@ services:
     container_name: cloudflared
     restart: unless-stopped
     command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    # Independent DNS: tunnel must survive a Pi-hole outage (Design 002 §4.9)
+    dns:
+      - 1.1.1.1
+      - 9.9.9.9
     environment:
       - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
     networks:
@@ -142,27 +146,37 @@ services:
   # Pi-hole (network-wide DNS filtering)
   # ---------------------------------------------------------------------------
   pihole:
-    image: pihole/pihole:2024.12
+    # Live deployment is Pi-hole v6.6.1 (pihole.toml). Pin a verified v6 tag —
+    # verify this tag exists on Docker Hub before pulling; do NOT use :latest
+    # or the old v5 2024.12 tag (v5 env vars / setupVars.conf no longer apply).
+    image: pihole/pihole:2025.11.0
     container_name: pihole
     restart: unless-stopped
     environment:
       - TZ=${TZ}
-      - WEBPASSWORD=${WEBPASSWORD}
-      - PIHOLE_DNS_=${PIHOLE_DNS_}
-      - FTLCONF_LOCAL_IPV4=${SERVER_LAN_IP}
+      # v6: admin password env var (was WEBPASSWORD in v5)
+      - FTLCONF_webserver_api_password=${WEBPASSWORD}
+      # v6: upstream DNS, semicolon-separated (maps from PIHOLE_DNS_ commas in .env)
+      - FTLCONF_dns_upstreams=${PIHOLE_DNS_UPSTREAMS}
+      # DHCP must stay OFF: the Google router owns DHCP. Publishing 67/udp or
+      # enabling this risks a rogue DHCP server racing the router (Design 002 §4.6).
+      - FTLCONF_dhcp_active=false
+      # Privacy: 1 = anonymize client IPs in logs (Design 002 §4.8)
+      - FTLCONF_misc_privacyLevel=${PIHOLE_PRIVACY_LEVEL:-1}
     volumes:
       - ${IMMICH_DATA_DIR}/pihole/etc:/etc/pihole
       - ${IMMICH_DATA_DIR}/pihole/dnsmasq:/etc/dnsmasq.d
     networks:
       - pihole_default
-    # Pi-hole binds 53, 67, 80, 443 on host — use host network or specific ports
-    # network_mode: "host"  # Uncomment if using host network for DHCP
+    # SECURITY: bind to the LAN IP only — never 0.0.0.0/[::]. Docker-published
+    # ports bypass ufw; LAN-IP binding + scripts/firewall-pihole.sh (DOCKER-USER)
+    # are the actual controls (Design 002 §4.4). Ports 67/123 intentionally NOT
+    # published (DHCP off; Pi-hole is not an NTP server).
     ports:
-      - "53:53/tcp"
-      - "53:53/udp"
-      - "67:67/udp"
-      - "80:80/tcp"
-      - "443:443/tcp"
+      - "${SERVER_LAN_IP}:53:53/tcp"
+      - "${SERVER_LAN_IP}:53:53/udp"
+      - "${SERVER_LAN_IP}:80:80/tcp"
+      - "${SERVER_LAN_IP}:443:443/tcp"
     deploy:
       resources:
         limits:
@@ -173,6 +187,7 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
+      start_period: 30s
 
   # ---------------------------------------------------------------------------
   # Uptime Kuma (monitoring & alerting)
