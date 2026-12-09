@@ -3,7 +3,7 @@
 # Re-applies DOCKER-USER rules at boot (rules are runtime-only).
 # Install: sudo cp systemd/firewall-pihole.service /etc/systemd/system/
 #          sudo systemctl enable --now firewall-pihole.service
-# Requires: scripts/firewall-pihole.sh in PATH or absolute path below.
+# Requires: scripts/firewall-pihole.sh at the absolute path below.
 # =============================================================================
 
 [Unit]
@@ -14,7 +14,8 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/home/<USER>/home-server/scripts/firewall-pihole.sh --apply
+# Use absolute path — systemd does not expand ~ or $HOME
+ExecStart=/home/serveradmin/home-server/scripts/firewall-pihole.sh --apply
 # LAN_SUBNET must be set in the environment or the script's default
 # (override via Environment= or a drop-in)
 Environment=LAN_SUBNET=192.168.1.0/24

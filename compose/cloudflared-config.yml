@@ -3,19 +3,19 @@
 # Tracked in Git, mounted read-only into the cloudflared container.
 # The tunnel-credentials.json (gitignored) must be placed alongside this file.
 #
-# IMPORTANT (SECURITY-REVIEW H3): cloudflared does NOT expand ${VAR} in this
-# file. Replace the placeholders below with literal values at deploy time
-# (or render with envsubst into an untracked file). Obtain values from
-# Cloudflare Zero Trust -> Networks -> Tunnels -> immich-tunnel.
+# IMPORTANT: This file uses ${VAR} syntax for envsubst rendering at deploy time.
+# Run: envsubst < compose/cloudflared-config.yml > compose/cloudflared-config.yml.rendered
+# Then: mv compose/cloudflared-config.yml.rendered compose/cloudflared-config.yml
+# Obtain values from Cloudflare Zero Trust -> Networks -> Tunnels -> immich-tunnel.
 # Single auth mode: credentials-file only. Do NOT set TUNNEL_TOKEN in compose
 # (token mode is remotely managed and overrides this local ingress).
 # =============================================================================
 
-tunnel: <TUNNEL_ID>
+tunnel: ${CLOUDFLARE_TUNNEL_ID}
 credentials-file: /etc/cloudflared/credentials.json
 ingress:
-  - hostname: photos.yourdomain.com
+  - hostname: photos.${DOMAIN}
     service: http://immich_server:2283
-  - hostname: status.yourdomain.com
+  - hostname: status.${DOMAIN}
     service: http://uptime-kuma:3001
   - service: http_status:404
