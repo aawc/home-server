@@ -8,6 +8,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: pages-sync
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -16,14 +20,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout main
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
           path: main-src
           fetch-depth: 0
 
       - name: Checkout gh-pages (if it exists)
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         continue-on-error: true
         with:
           ref: gh-pages

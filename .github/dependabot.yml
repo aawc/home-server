@@ -3,6 +3,10 @@
 # NOTE: digest-pinned images (compose/compose.yaml) need manual digest bumps;
 # Dependabot updates the tag portion and opens a PR for review — never
 # auto-merge major-version bumps for Immich/Postgres (see docs/upgrade-procedure.md).
+# Live Immich/Kuma patch updates flow through scripts/docker-autoupdate.sh
+# (daily, within-major only), not Dependabot - by design (runbook:
+# docs/runbooks/docker-autoupdate.md). If Docker Dependabot opens no PRs
+# for digest pins, refresh pins manually after live pulls (C1).
 version: 2
 updates:
   - package-ecosystem: "docker"
@@ -11,6 +15,11 @@ updates:
       interval: "weekly"
     open-pull-requests-limit: 5
   - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "pre-commit"
     directory: "/"
     schedule:
       interval: "weekly"
