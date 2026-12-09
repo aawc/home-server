@@ -1,0 +1,65 @@
+name: sync-gh-pages
+
+# Keeps the gh-pages branch (GitHub Pages site) automatically consistent
+# with main: every push to main rebuilds gh-pages from main's tree +
+# site/ landing page and pushes if anything changed.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-src
+          fetch-depth: 0
+
+      - name: Checkout gh-pages (if it exists)
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: gh-pages
+          path: gh-pages
+          fetch-depth: 0
+
+      - name: Build gh-pages tree from main
+        run: |
+          set -euo pipefail
+          if [ ! -d gh-pages/.git ]; then
+            echo "gh-pages branch not found — creating orphan branch"
+            mkdir -p gh-pages
+            cd gh-pages
+            git init -b gh-pages
+            git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+            cd ..
+          fi
+          # Clean generated content (keep .git), then mirror main's tree.
+          find gh-pages -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          # Copy everything from main except .git, site/, and .github/
+          rsync -a --exclude=.git --exclude=site --exclude=.github main-src/ gh-pages/
+          # Landing page + Pages config from site/ become the site root.
+          cp -a main-src/site/. gh-pages/
+          ls -la gh-pages | head -20
+
+      - name: Commit and push if changed
+        run: |
+          set -euo pipefail
+          cd gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "gh-pages already in sync with main — nothing to do."
+            exit 0
+          fi
+          git commit -m "chore(pages): sync site from main ${GITHUB_SHA}"
+          git push origin gh-pages
+          echo "gh-pages updated from main ${GITHUB_SHA}"

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Server — Self-Hosted Infrastructure as Code</title>
+<meta name="description" content="Self-hosted home server IaC — Immich photos, Pi-hole DNS, Cloudflare Tunnel remote access, encrypted restic→Backblaze B2 backups, Uptime Kuma monitoring. Docker Compose + systemd, security-reviewed, beginner setup guide included.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>🏠 Home Server</h1>
+  <p class="tagline">Self-hosted photos, network-wide ad blocking, and encrypted off-site backups — managed as code, secured by design.</p>
+  <p>
+    <a class="button" href="https://github.com/aawc/home-server">View on GitHub</a>
+    <a class="button secondary" href="docs/SETUP-GUIDE.html">Beginner Setup Guide</a>
+  </p>
+</header>
+
+<main>
+  <section>
+    <h2>What this is</h2>
+    <p>Infrastructure-as-code, configuration templates, architecture decisions, and design
+    documentation for a self-hosted Linux home server. Everything runs in Docker on hardware
+    you already own; the only recurring cost is ~$0.60/month for encrypted off-site backups.</p>
+  </section>
+
+  <section>
+    <h2>Components</h2>
+    <ul>
+      <li><strong>Immich</strong> — self-hosted Google Photos alternative (Android &amp; iOS, automatic URL switching)</li>
+      <li><strong>Cloudflare Tunnel</strong> — remote HTTPS access with zero open router ports, CGNAT-proof</li>
+      <li><strong>Pi-hole</strong> — network-wide DNS ad/tracker blocking for every LAN device</li>
+      <li><strong>restic + Backblaze B2</strong> — client-side AES-256 encrypted, deduplicated off-site backups</li>
+      <li><strong>Uptime Kuma</strong> — monitoring &amp; alerting, including SMART disk-health push checks</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Documentation</h2>
+    <ul>
+      <li><a href="docs/SETUP-GUIDE.html">Setup Guide</a> — beginner-friendly, start-to-finish walkthrough</li>
+      <li><a href="README.html">README</a> — repository overview &amp; conventions</li>
+      <li><a href="docs/design/001-immich-remote-access-and-backup.html">Design 001</a> — Immich remote access &amp; off-site backup</li>
+      <li><a href="docs/design/002-pihole-router-dns.html">Design 002</a> — Pi-hole as LAN DNS for the Google router</li>
+      <li><a href="DECISIONS.html">Decision Log</a> — timestamped architecture decisions</li>
+      <li><a href="docs/SECURITY-REVIEW.html">Security Review</a> — expert critique &amp; remediation roadmap</li>
+      <li><a href="docs/upgrade-procedure.html">Upgrade Procedure</a> · <a href="docs/disaster-recovery.html">Disaster Recovery</a> · <a href="docs/secret-rotation.html">Secret Rotation</a></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Security posture</h2>
+    <ul>
+      <li>Outbound-only tunnel — no inbound router ports, no exposed home IP</li>
+      <li>Digest-pinned containers, LAN-only port binds, Docker hardening (cap_drop, no-new-privileges)</li>
+      <li>Client-side encrypted backups with B2 Object Lock guidance</li>
+      <li>Secret scanning in CI (gitleaks), Dependabot updates, pre-commit hooks</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <p>MIT License · <a href="https://github.com/aawc/home-server">github.com/aawc/home-server</a> · This page is auto-synced from <code>main</code> on every push.</p>
+</footer>
+</body>
+</html>

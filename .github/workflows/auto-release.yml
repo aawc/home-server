@@ -1,0 +1,40 @@
+name: auto-release
+
+# Creates a tag + GitHub Release for every push to main.
+# Tag format: v-YYYY-MM-DD-HH-MM (UTC), e.g. v-2026-12-08-18-45
+# If multiple pushes land in the same minute, a numeric suffix is appended
+# (v-2026-12-08-18-45-2, -3, ...) to keep tags unique.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (full history for tag collision check)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create tag and release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          BASE="v-$(date -u +'%Y-%m-%d-%H-%M')"
+          TAG="$BASE"
+          n=1
+          while git rev-parse "$TAG" >/dev/null 2>&1; do
+            n=$((n + 1))
+            TAG="${BASE}-${n}"
+          done
+          echo "Creating release $TAG for commit $GITHUB_SHA"
+          gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --generate-notes

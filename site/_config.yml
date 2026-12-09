@@ -1,0 +1,8 @@
+# GitHub Pages (Jekyll) configuration — copied to gh-pages root by pages-sync workflow.
+title: Home Server
+description: "Self-hosted home server IaC — Immich photos, Pi-hole DNS, Cloudflare Tunnel remote access, encrypted restic→Backblaze B2 backups, Uptime Kuma monitoring. Docker Compose + systemd, security-reviewed, beginner setup guide included."
+repository: aawc/home-server
+plugins:
+  - jekyll-optional-front-matter
+  - jekyll-readme-index
+  - jekyll-titles-from-headings
