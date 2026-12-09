@@ -1,20 +1,21 @@
 # Cloudflare Tunnel Ingress Configuration
 # =============================================================================
-# This file is tracked in Git and mounted read-only into the cloudflared container.
+# Tracked in Git, mounted read-only into the cloudflared container.
 # The tunnel-credentials.json (gitignored) must be placed alongside this file.
 #
-# Obtain values from Cloudflare Zero Trust → Networks → Tunnels → immich-tunnel
+# IMPORTANT (SECURITY-REVIEW H3): cloudflared does NOT expand ${VAR} in this
+# file. Replace the placeholders below with literal values at deploy time
+# (or render with envsubst into an untracked file). Obtain values from
+# Cloudflare Zero Trust -> Networks -> Tunnels -> immich-tunnel.
+# Single auth mode: credentials-file only. Do NOT set TUNNEL_TOKEN in compose
+# (token mode is remotely managed and overrides this local ingress).
 # =============================================================================
 
-tunnel: ${CLOUDFLARE_TUNNEL_ID}
+tunnel: <TUNNEL_ID>
 credentials-file: /etc/cloudflared/credentials.json
 ingress:
-  - hostname: photos.${DOMAIN}
+  - hostname: photos.yourdomain.com
     service: http://immich_server:2283
-    originRequest:
-      noTLSVerify: true
-  - hostname: status.${DOMAIN}
+  - hostname: status.yourdomain.com
     service: http://uptime-kuma:3001
-    originRequest:
-      noTLSVerify: true
   - service: http_status:404
