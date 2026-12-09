@@ -571,8 +571,9 @@ sudo chmod 600 /etc/default/smartctl-check
    and `.env` as `UPTIME_KUMA_PUSH_TOKEN`.
 3. **Add Monitor** → **HTTP** → `https://photos.yourdomain.com/api/server/ping`
    → name `Immich Remote` → Save.
-4. **Add Monitor** → **DNS** → Host `<SERVER_LAN_IP>` Port 53 → name
-   `Pi-hole DNS` → Save.
+4. **Add Monitor** → **DNS** → Hostname `example.com`, DNS Resolve
+   Server `<SERVER_LAN_IP>` (change from the `1.1.1.1` default), Port 53,
+   Record Type `A` → name `Pi-hole DNS` → Save.
 5. **Add Monitor** → **HTTP** → `https://status.yourdomain.com` → name
    `Uptime Kuma Remote` → Save (this goes through Cloudflare Access).
 
