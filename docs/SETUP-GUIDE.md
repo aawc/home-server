@@ -307,7 +307,13 @@ without opening any router ports.
    cp ~/.cloudflared/<TUNNEL_ID>.json ~/home-server/compose/tunnel-credentials.json
    ```
 4. Ingress is defined in `compose/cloudflared-config.yml` (rendered in
-   §2.3) — no dashboard Public Hostnames needed for locally-managed tunnels:
+   §2.3) — no dashboard Public Hostnames needed for locally-managed tunnels.
+   **Do not** use the dashboard's Networks → Tunnels → *Add a public
+   hostname* ("published application") screen for this tunnel: it fails
+   with "Failed to add published application" because dashboard ingress
+   editing only works for remotely-managed (token) tunnels. Skip that
+   screen entirely — ingress is the config file (step 4 table), DNS is
+   step 6 below:
 
    | Hostname | Service |
    |----------|---------|
@@ -322,14 +328,40 @@ without opening any router ports.
    - Policy: **Email OTP** (send to your email)
    - Save.
 
+6. Create the DNS records (required — the ingress file alone does not
+   create DNS; this adds proxied CNAMEs `photos.<DOMAIN>` and
+   `status.<DOMAIN>` pointing at your tunnel). First make sure `DOMAIN`
+   in `compose/.env` is your real domain, not the `yourdomain.com`
+   placeholder. Fish users: use the `--user (id -u):(id -g)` form from
+   step 1.
+   ```bash
+   docker run --rm -it --user "$(id -u):$(id -g)" -e HOME="$HOME" -v "$HOME/.cloudflared:$HOME/.cloudflared" \
+     cloudflare/cloudflared tunnel route dns immich-tunnel photos.<DOMAIN>
+   docker run --rm -it --user "$(id -u):$(id -g)" -e HOME="$HOME" -v "$HOME/.cloudflared:$HOME/.cloudflared" \
+     cloudflare/cloudflared tunnel route dns immich-tunnel status.<DOMAIN>
+   ```
+   Expected: "Added CNAME ...". An error mentioning the zone/account
+   means the domain is not yet active on the Cloudflare account you
+   logged in with (nameservers not yet pointing at Cloudflare).
+
 ### 2.3 Render the Tunnel Config
-The config file uses `${VAR}` placeholders for `envsubst`:
+The config file uses `${VAR}` placeholders for `envsubst`. `envsubst`
+reads **shell environment variables, not `.env`** — export them first,
+or they will be replaced with empty strings:
 ```bash
 cd ~/home-server/compose
+# bash/zsh:
+set -a; source .env; set +a
+# fish instead:
+set -x DOMAIN (grep '^DOMAIN=' .env | string replace 'DOMAIN=' '')
+set -x CLOUDFLARE_TUNNEL_ID (grep '^CLOUDFLARE_TUNNEL_ID=' .env | string replace 'CLOUDFLARE_TUNNEL_ID=' '')
 envsubst < cloudflared-config.yml > cloudflared-config.yml.rendered
 mv cloudflared-config.yml.rendered cloudflared-config.yml
+cat cloudflared-config.yml
 ```
-Verify the rendered file has your actual tunnel ID and domain (no `${...}` left).
+Verify the rendered file has your actual tunnel ID and domain (no
+`${...}` left, no empty `photos.` hostname). If `DOMAIN` is still the
+`yourdomain.com` placeholder in `.env`, fix it first and re-render.
 
 ---
 
