@@ -265,15 +265,20 @@ without opening any router ports.
    `~/.cloudflared/cert.pem`):
    ```bash
    mkdir -p ~/.cloudflared
-   docker run --rm -it -v "$HOME/.cloudflared:/home/nonroot/.cloudflared" \
+   docker run --rm -it --user "$(id -u):$(id -g)" -v "$HOME/.cloudflared:/home/nonroot/.cloudflared" \
      cloudflare/cloudflared tunnel login
    ```
 2. Create the tunnel (prints the Tunnel ID and writes
    `~/.cloudflared/<TUNNEL_ID>.json` — **this file is your credentials.json**):
    ```bash
-   docker run --rm -it -v "$HOME/.cloudflared:/home/nonroot/.cloudflared" \
+   docker run --rm -it --user "$(id -u):$(id -g)" -v "$HOME/.cloudflared:/home/nonroot/.cloudflared" \
      cloudflare/cloudflared tunnel create immich-tunnel
    ```
+> **Permission denied writing cert.pem?** The container's `nonroot` user
+> (uid 65534) can't write to your host-owned `~/.cloudflared`. The
+> `--user "$(id -u):$(id -g)"` flag above maps your host UID in — keep it
+> on both commands. (Alternative: `sudo chown -R 65534:65534 ~/.cloudflared`.)
+
 3. Install it where compose expects it (gitignored, never committed) and
    record the Tunnel ID in `.env` as `CLOUDFLARE_TUNNEL_ID`:
    ```bash
