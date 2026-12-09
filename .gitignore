@@ -1,0 +1,50 @@
+# Secrets & Environment Files (NEVER commit plaintext secrets)
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+secrets/
+*.key
+*.pem
+*.crt
+*.p12
+*.pfx
+*credentials*.json
+*token*.json
+cloudflared/*.json
+compose/tunnel-credentials.json
+# Rendered tunnel config (real domain/tunnel ID); template is compose/cloudflared-config.yml.example
+compose/cloudflared-config.yml
+restic-password*
+
+# Runtime Data, Databases & Backups
+data/
+library/
+postgres/
+pgdata/
+backups/
+*.sqlite
+*.db
+
+# OS & Editor Artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+id_rsa
+id_ed25519
+id_ecdsa
+*.sql.gz
+*.log
+*secret*
+*.kdbx
+upload/
+profile/
+thumbs/
+encoded-video/
+model-cache/
+redis/

@@ -1,0 +1,23 @@
+# Pre-commit hooks — install with: pre-commit install
+# Implements SECURITY-REVIEW H4 (secret scanning before commit).
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-yaml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+  # Stock gitleaks has no RFC1918 rule; block literal LAN IPs (AGENTS.md
+  # placeholder rule). Same script runs in CI (.github/workflows/security.yml).
+  - repo: local
+    hooks:
+      - id: check-no-lan-ip
+        name: Block literal private LAN IPs
+        entry: scripts/check-no-lan-ip.sh
+        language: system
+        pass_filenames: false
+        always_run: true

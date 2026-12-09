@@ -1,0 +1,32 @@
+# systemd-resolved drop-in template — host DNS via Pi-hole, public fallback
+# =============================================================================
+# Install as: /etc/systemd/resolved.conf.d/pihole.conf (root:root, 644)
+# Then:       sudo systemctl restart systemd-resolved
+#
+# PURPOSE: the HOST uses Pi-hole first (so host queries get ad/malware
+# blocking like every other LAN device), with a public resolver second as
+# fallback. If the Pi-hole container is down, resolved times out on it and
+# fails over to the public server (brief ~seconds delay per query during
+# the outage), so apt / docker pull keep working. This supersedes the
+# earlier Design 002 §4.4 posture (host bypasses Pi-hole entirely), which
+# left host queries unfiltered — see DECISIONS.md 2026-12-08.
+#
+# NOTES:
+# - Do NOT hand-edit /etc/resolv.conf (it is resolved-managed; see its header).
+# - Pi-hole binds the LAN IP on port 53 (not 127.0.0.1), so the host must
+#   use <SERVER_LAN_IP>, not 127.0.0.1, as its Pi-hole address.
+# - Live host file is /etc/systemd/resolved.conf.d/pihole.conf.
+# =============================================================================
+
+[Resolve]
+# Pi-hole first (filtering), public fallback (outage resilience).
+DNS=<SERVER_LAN_IP> 1.1.1.1
+# Opportunistic DNSSEC validation (allow-unsigned = validate when available,
+# don't hard-fail on unsigned zones). Use "yes" only after testing.
+DNSSEC=allow-unsigned
+# Opportunistic DNS-over-TLS to upstreams that support it (SECURITY-REVIEW L5)
+DNSOverTLS=opportunistic
+# Do not let a single-link DHCP DNS override break host resolution silently;
+# keep DHCP-provided DNS as fallback only if your network requires it.
+# (Uncomment to ignore DHCP DNS entirely on all links:)
+#Domains=~.

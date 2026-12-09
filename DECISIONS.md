@@ -1,0 +1,349 @@
+# Architecture Decision Log (`DECISIONS.md`)
+
+All significant architectural, tooling, security, and operational decisions for this home server are logged here in chronological order with ISO 8601 timestamps.
+
+---
+
+## 2026-12-07T23:20:00-08:00 — Repository Initialization & Cross-LLM Setup
+
+- **Context**: Establish a version-controlled home-server repository that can be used automatically by any LLM assistant and safely hosted as a public GitHub repository.
+- **Decision**:
+  1. Standardize universal LLM instructions in `AGENTS.md`, with thin entry points in `CLAUDE.md`, `.cursorrules`, and `.github/copilot-instructions.md`.
+  2. Enforce secret hygiene via `.gitignore` (blocking `.env`, keys, tokens, credentials JSON, and runtime data directories) and require `.env.example` templates for configuration.
+  3. Require a design document in `docs/design/` for every change, timestamped decision entries in `DECISIONS.md`, and independent atomic commits.
+- **Consequences**: Any LLM or contributor opening the repository immediately inherits the same guardrails, and no plaintext secrets or runtime photo/database files are tracked in Git.
+
+---
+
+## 2026-12-07T23:25:00-08:00 — Remote Access via Cloudflare Tunnel (`cloudflared`)
+
+- **Context**: Need remote HTTPS access to Immich on the home server from Android and iOS phones that already occupy their single OS VPN slot with a DNS-filtering VPN app. Additionally, Pi-hole already binds ports `80` and `443` on the host, and opening router ports is undesirable.
+- **Decision**: Use **Cloudflare Tunnel (`cloudflared`)** with the owner's domain (`photos.yourdomain.com`), combined with **Automatic URL Switching** in the Immich mobile apps (`http://<SERVER_LAN_IP>:2283` on home Wi-Fi, `https://photos.yourdomain.com` externally).
+- **Alternatives Considered**:
+  - Tailscale: Incompatible with keeping the phone's DNS-filtering VPN active simultaneously.
+  - Router Port Forwarding (80/443) + Caddy: Conflicts with Pi-hole on 80/443, exposes home IP, fails behind CGNAT.
+  - VPS + WireGuard + Reverse Proxy: Valid future upgrade if remote >100 MB video uploads become necessary, but adds cost and complexity.
+- **Consequences**: Zero inbound ports opened, works behind CGNAT and alongside phone DNS VPNs, free TLS/WAF. Subject to Cloudflare Free's 100 MB per-request upload limit while away from home (mitigated by LAN URL switching at home).
+
+---
+
+## 2026-12-07T23:25:00-08:00 — Low-Cost Off-Site Backup via `restic` + Backblaze B2
+
+- **Context**: The home server has a single primary OS/data disk with no RAID. Need an encrypted, ultra-low-cost off-site backup for Immich originals and PostgreSQL database dumps.
+- **Decision**: Use **`restic`** (client-side AES-256 encryption, deduplication) backing up `library/`, `upload/`, `profile/`, and Immich's PostgreSQL `.sql.gz` dumps (excluding regenerable `thumbs/` and `encoded-video/`, and never copying live `postgres/` files) to **Backblaze B2** (~$0.006/GB/mo pay-as-you-go). Re-evaluate **Hetzner Storage Box BX11** (~$3.50/mo for 1 TB) once the library exceeds ~500 GB.
+- **Alternatives Considered**:
+  - Cloudflare R2: 10 GB free tier, but $0.015/GB/mo is 2.5x more expensive than B2 above ~50 GB.
+  - AWS S3 Glacier Deep Archive: ~$1/TB/mo storage, but 180-day minimum, high retrieval fees, and incompatible with standard `restic prune`.
+- **Consequences**: Minimal monthly cost (pennies/month for <100 GB), zero-knowledge encryption, automated daily snapshots. Requires safeguarding `RESTIC_PASSWORD` outside Git.
+
+---
+
+## 2026-12-07T23:38:00-08:00 — SMART Disk Monitoring & Separating Pi-hole Router DNS Scope
+
+- **Context**: Need remote visibility into `smartmontools` disk health (given the single-disk setup) and to decide whether configuring the Docker Pi-hole as the Google router's DNS resolver belongs in Design Doc 001.
+- **Decision**:
+  1. Monitor SMART health via **Uptime Kuma's Push monitor** fed by a daily host `systemd` timer running `smartctl -H`, optionally exposing Uptime Kuma at `status.yourdomain.com` via `cloudflared` behind **Cloudflare Access** for remote HTTPS viewing. (Deferring Scrutiny unless full SMART attribute graphs are needed later.)
+  2. Keep **Pi-hole + Google router DNS** out of Design Doc 001 and track it as a separate future design (`002-pihole-router-dns.md`).
+- **Consequences**: Zero extra containers needed for disk health alerting, and Design Doc 001 remains focused and atomic while noting wired Ethernet as a shared prerequisite for future LAN DNS hosting.
+
+---
+
+## 2026-12-08T00:11:00-08:00 — Multi-Account Google Photos Coexistence & `immich-go`
+
+- **Context**: Photos will continue to be backed up to Google Photos across multiple accounts while Immich serves as the unified, long-term personal archive and viewer across all accounts.
+- **Decision**: Retain the `restic` + Backblaze B2 off-site backup for Immich's originals and PostgreSQL database dumps (despite Google Photos also holding copies), and use **`immich-go`** for historical Google Takeout imports.
+- **Consequences**: Preserves full-resolution originals (even if Google Photos uses *Storage Saver*), unified multi-account albums/face tags, and EXIF/GPS metadata from Google Takeout `.json` sidecars, while avoiding duplicate imports. Requires verifying Immich sync completion before using Google Photos' *"Free up space"* on phones.
+
+---
+
+## 2026-12-08T00:30:00-08:00 — Design Doc 001 Approved & Repo Handoff Conventions
+
+- **Context**: Owner approved Design Doc 001, initialized the Immich admin account locally, and requested that all conversation state and conventions be persisted in repo files for seamless handoff to any LLM.
+- **Decision**:
+  1. Mark `001-immich-remote-access-and-backup.md` as **Approved** with an explicit **Implementation Progress** checklist tracking completed vs. pending phases.
+  2. Codify PII/device sanitization rules, detailed multi-line commit messages, and `rg` (ripgrep) preference in `AGENTS.md`.
+- **Consequences**: Any LLM opening the repository has the exact current state and conventions without needing prior chat history.
+
+---
+
+## 2026-12-08T17:37:00-08:00 — Design Doc 002: Pi-hole as Primary LAN DNS for Google Router
+
+- **Context**: `README.md` referenced `002-pihole-router-dns.md` as planned work. Needed a complete design covering Google Wifi / Nest Wifi DNS behavior, single-point-of-failure risks, firewall/DNS loop hazards, and rollback.
+- **Decision**:
+  1. Keep DHCP on the Google router and configure its Custom DNS to point to `<SERVER_LAN_IP>:53` (accepting that Pi-hole logs will show queries originating from `<ROUTER_IP>` rather than per-client IPs, avoiding fragile DHCP workarounds).
+  2. Require wired Ethernet + static DHCP reservation as a hard prerequisite, keep Pi-hole Conditional Forwarding disabled (no DNS loops), restrict `ufw` port `53` to `<LAN_SUBNET>`, and omit public secondary DNS (which leaks ads) in favor of a documented 30-second Google Home app rollback.
+- **Consequences**: Protects all non-VPN LAN devices (TVs, IoT, laptops) with minimal operational complexity and clear recovery steps.
+
+
+---
+
+## 2026-12-08T12:00:00-08:00 — Cloudflare Tunnel GitOps: Version-Controlled Ingress Config
+
+- **Context**: Expert review of Design Doc 001 identified that dashboard-only ingress management creates drift risk and no disaster recovery from code.
+- **Decision**: Define Cloudflare Tunnel ingress rules in a version-controlled `compose/cloudflared-config.yml` (tracked in Git, mounted read-only), with `tunnel-credentials.json` stored securely outside Git. Dashboard management is deprecated in favor of GitOps.
+- **Alternatives Considered**:
+  - Dashboard-only: Simpler initial setup but no version control, no PR review, no disaster recovery from repo.
+- **Consequences**: Ingress changes are reviewable, auditable, and redeployable from code. Requires managing `credentials.json` securely (gitignored).
+
+---
+
+## 2026-12-08T12:05:00-08:00 — Cloudflared Health Check: Native Command Over `wget`
+
+- **Context**: The `cloudflare/cloudflared` image is distroless/minimal and lacks `wget`/`curl`, making the documented HTTP health check unreliable.
+- **Decision**: Use `cloudflared tunnel healthcheck` (native subcommand, available in 2024.x+) as the Docker health check. Increase `start_period` to 60s for initial QUIC tunnel handshake.
+- **Alternatives Considered**:
+  - Install `curl` in custom image: Adds maintenance burden.
+  - HTTP probe to `/ready`: Fails if `curl`/`wget` absent.
+- **Consequences**: Reliable health checks without extra dependencies. Container marked healthy only when tunnel is fully connected.
+
+---
+
+## 2026-12-08T12:10:00-08:00 — WAF Geo-Blocking Travel Mitigation
+
+- **Context**: Cloudflare WAF geo-blocking (allow only home country) locks out the owner when traveling internationally.
+- **Decision**: Document two mitigations: (1) Pre-travel WAF allowlist update for destination country, or (2) Cloudflare Access **Service Tokens** for Immich mobile app — generate token in Zero Trust → Access → Service Auth, configure app to send `Authorization: Bearer <token>` header (bypasses WAF geo-block while maintaining protection).
+- **Alternatives Considered**:
+  - Disable geo-blocking when traveling: Reduces security posture.
+  - Tailscale for travel: Conflicts with phone DNS-filtering VPN slot.
+- **Consequences**: Maintains geo-blocking security while enabling legitimate travel access. Service Token approach is zero-touch once configured.
+
+---
+
+## 2026-12-08T12:15:00-08:00 — SMART Push Monitor URL for Containerized Uptime Kuma
+
+- **Context**: The `systemd` timer on the host calling `http://127.0.0.1:3001` fails when Uptime Kuma runs in a container (port not published on host loopback).
+- **Decision**: Use `http://<SERVER_LAN_IP>:3001` from host timers (requires Uptime Kuma port published on LAN interface) or `http://uptime-kuma:3001` from containerized timers. Document both patterns in Design Doc 001.
+- **Alternatives Considered**:
+  - Publish Uptime Kuma port 3001 on host: Works but exposes locally.
+  - Run timer in a container: Adds complexity.
+- **Consequences**: SMART monitoring works reliably regardless of deployment topology.
+
+---
+
+## 2026-12-08T12:20:00-08:00 — Pinned Image Tags for All Services
+
+- **Context**: Design Doc 001 used `:latest` for Immich and other services; expert review flagged this as a breaking-change risk.
+- **Decision**: Pin all Docker image tags to specific versions (e.g., `cloudflare/cloudflared:2024.12.0`, `immich-server:v1.115.0`, `pihole/pihole:2024.12`). Update via Dependabot/Renovate with automated PRs. Document version compatibility (Immich server major version must match mobile app).
+- **Alternatives Considered**:
+  - `:latest` with watchtower: Unpredictable upgrades, schema migration risks.
+- **Consequences**: Predictable, reviewable upgrades. Mobile app version lockstep documented.
+
+
+---
+
+## 2026-12-08T17:42:00-08:00 — Design 002 Expert Review: Docker Bypass, v6 Drift & Encrypted Upstreams
+
+- **Context**: DevOps/security review of `002-pihole-router-dns.md` plus a read-only live audit (`docker inspect/exec`, `ss`, `resolvectl`, `dig`). Live Pi-hole is v6.6.1 on `:latest` with `pihole.toml`; repo compose pinned v5 (`2024.12`) with mixed v5/v6 env vars. Live upstreams are plain `1.1.1.1`/`8.8.8.8` with `dnssec = false`; ports published on `0.0.0.0`/`[::]`; host on Wi-Fi with resolved in uplink mode and independent DNS.
+- **Decision**:
+  1. Correct compose to Pi-hole v6 (`FTLCONF_*` vars, pinned verified tag), bind all published ports to `<SERVER_LAN_IP>` only, and do not publish `67`/`123` (DHCP stays off — no rogue-DHCP risk). `ufw` alone is not a control for Docker-published ports (Docker bypasses it); add `DOCKER-USER` rules via `scripts/firewall-pihole.sh`.
+  2. Prefer Unbound/encrypted upstreams over plain UDP/53 and enable DNSSEC validation; record plain upstreams as interim-only.
+  3. Keep host `systemd-resolved` upstreams independent of Pi-hole (drop-in template, never hand-edit `/etc/resolv.conf`); give `cloudflared` explicit independent `dns:` so a Pi-hole outage cannot cascade into a tunnel outage.
+  4. Treat Google Custom DNS mechanism (DHCP-handed vs router-forwarded, possible mandatory Secondary DNS) and rollback propagation (lease/TTL) as verify-empirically items in Phases 2–3; create the Uptime Kuma DNS monitor before cutover.
+- **Consequences**: Repo-side hardening is implemented and validated (`docker compose config`, live audit script run); physical steps (wired Ethernet, router DNS change, verification, rollback drill) remain pending and are tracked in Design 002's Implementation Progress. Pi-hole config backup gap and log-growth bounds are documented in Design 002 §4.8.
+
+
+---
+
+## 2026-12-08T18:00:00-08:00 -- LICENSE Copyright Holder & skills/ Directory
+
+- **Context**: `SECURITY-REVIEW.md` (M8) noted the LICENSE contains a personal
+  name ("Varun Khaneja") while `AGENTS.md` section 13 forbids committing owner
+  names/PII. Also, `skills/system/run-workflow/SKILL.md` is vendored Zed
+  agent tooling unrelated to infrastructure.
+- **Decision**:
+  1. **LICENSE**: Keep the personal name for copyright validity (MIT requires
+     a copyright holder). `AGENTS.md` section 13 is updated to clarify: "Do not
+     commit hostnames, usernames, owner names, LAN IPs, network interface
+     names, or exact hardware identifiers **in design docs, configs, or
+     scripts**; the LICENSE copyright line is an exception."
+  2. **skills/**: Remove `skills/system/run-workflow/` from the public repo.
+     It is generic agent tooling, not infrastructure. If needed, it can be
+     re-installed from the Zed registry.
+- **Consequences**: LICENSE remains valid; repo no longer ships unrelated
+  agent skills; AGENTS.md sanitization rule clarified.
+
+---
+
+## 2026-12-08T22:33:51-08:00 — Rendered Cloudflare Tunnel Config Is Gitignored
+
+- **Context**: The guide rendered `compose/cloudflared-config.yml` in place
+  over the tracked template, leaving the working tree permanently dirty with
+  the real domain/tunnel ID and risking an accidental commit of deployment-
+  specific values (AGENTS.md sanitization rule). The live container mounts
+  the rendered file, so its on-disk content must not change.
+- **Decision**: Track only `compose/cloudflared-config.yml.example`
+  (placeholders); gitignore the rendered `compose/cloudflared-config.yml`
+  (same pattern as `.env.example` → `.env`). Render with
+  `envsubst < compose/cloudflared-config.yml.example > compose/cloudflared-config.yml`.
+  Supersedes the template handling in the 2026-12-08 tunnel GitOps decision;
+  ingress itself remains version-controlled via the template.
+- **Consequences**: Rendered config can never be committed accidentally;
+  fresh clones copy/render from the template; live container path/content
+  unchanged (no recreate needed).
+
+---
+
+## 2026-12-08T22:38:22-08:00 — Daily Automatic Updates for Immich + Uptime Kuma
+
+- **Context**: Live Immich (`*:v3`) and Uptime Kuma (`:2`) run from separate
+  compose projects under the live deployment directory, not the repo
+  compose. Manual monthly updates were easy to forget; Watchtower would
+  need a persistent Docker-socket container.
+- **Decision**: Daily systemd timer (04:00 ±30 min, persistent) running
+  `scripts/docker-autoupdate.sh`, which discovers each target's live
+  compose project from container labels, pulls only immich-server,
+  immich-machine-learning, and uptime-kuma, and recreates them with
+  `--no-deps`. Floating major tags bound auto-updates to the current
+  major version. Postgres/Redis, Pi-hole, and cloudflared are excluded.
+  Old images are retained for rollback (no prune in the script).
+- **Consequences**: Immich/Kuma patch updates land unattended within
+  ~24h of release; major-version jumps stay manual. Immich DB migrations
+  on update are forward-only, so completing restic backups (Phase 5)
+  promptly remains important. Logs via `journalctl -u docker-autoupdate`;
+  disable with `systemctl disable --now docker-autoupdate.timer`.
+
+---
+
+## 2026-12-08T22:38:22-08:00 — Repo Compose Is a Target-State Template Until C1 Migration
+
+- **Context**: SECURITY-REVIEW-2026-12-09 C1: live Immich/Kuma/Pi-hole run
+  from separate floating-tag projects outside the repo; repo digest pins
+  went stale within 24h of the 2026-12-09 live pull, repo `.env` still holds
+  `CHANGEME` placeholders (which satisfy `${VAR:?}`), and guide/upgrade/DR
+  docs instructed deploying the repo file against the live host.
+- **Decision**: Until a deliberate source-of-truth migration (live data/env
+  moved into repo layout, one controlled recreate per service), treat repo
+  `compose.yaml` as a target-state template: drift banners in SETUP-GUIDE
+  Phase 3, upgrade-procedure, and disaster-recovery; `CHANGEME` pre-flight
+  grep before any `up`; re-pin digests from live images after every live
+  pull (refreshed 2026-12-09: Immich/Kuma; cloudflared bumped
+  2024.12.0 → 2026.12.0 digest-pinned, M6). Live updates go through the
+  live projects / `docker-autoupdate.sh`, never repo `up`.
+- **Consequences**: The documented footgun (second stack, placeholder
+  secrets, empty DB) is blocked by warnings + pre-flight; pins are current
+  as of 2026-12-09 but will drift again on the next live pull until the
+  migration lands — re-pin in the same session as any live update.
+
+---
+
+## 2026-12-08T22:55:14-08:00 — Live LAN-Bind Hardening Applied; Repo Compose Stays Target-State
+
+- **Context**: SECURITY-REVIEW C2/H1/H2 and SECURITY-REVIEW-2026-12-09
+  H1/H2/M6. Live Immich/Kuma/Pi-hole published on 0.0.0.0 (bypassing
+  Cloudflare Access/WAF and ufw via Docker DNAT), Pi-hole admin password
+  was a literal in the live compose file, secret files were world-readable,
+  and cloudflared was pinned to a stale 2024.12.0 image.
+- **Decision**: Harden the LIVE projects in place (not the repo stack):
+  bind 2283/3001/53/443 to the server LAN IP only, drop Pi-hole :80,
+  move the Pi-hole password into a mode-600 .env and rotate it, chmod
+  600 live env/compose files and the Kuma DB, restrict DB dumps to
+  600 in a 750 directory, and bump live cloudflared to the digest-pinned
+  2026.12.0. Repo compose remains the target-state template until the
+  C1 migration (see previous entry); live updates flow through the live
+  projects and docker-autoupdate.sh.
+- **Consequences**: LAN/Wi-Fi/IoT devices can no longer reach admin UIs
+  over cleartext HTTP on all interfaces; remote access still works via
+  the tunnel (verified: photos pong, status Access 302). The server LAN
+  IP must keep its DHCP reservation on the Google router or the binds
+  break. Rendered cloudflared-config.yml must stay readable by uid
+  65532 (644; it contains no secrets) - a 600 host-owned copy crash-loops
+  the tunnel, and a stale bind mount needs --force-recreate to pick up
+  permission changes. The pre-hardening Pi-hole backup containing the
+  old literal password was deleted after verification.
+
+---
+
+## 2026-12-08T23:35:00-08:00 — Host DNS: Pi-hole First With Public Fallback
+
+- **Context**: Host resolved via /etc/systemd/resolved.conf.d/pihole.conf
+  (DNS=1.1.1.1 only), so host queries bypassed Pi-hole entirely
+  (doubleclick.net resolved normally on the server itself while Pi-hole
+  correctly returned 0.0.0.0 when queried directly). This was the
+  Design 002 §4.4 posture: host independence from Pi-hole so apt/docker
+  survive a Pi-hole outage.
+- **Decision**: Host DNS becomes Pi-hole first with public fallback
+  (DNS=<SERVER_LAN_IP> 1.1.1.1 in the resolved drop-in). systemd-resolved
+  fails over to the public server if Pi-hole is unreachable, preserving
+  the outage-resilience property at the cost of brief timeouts while
+  Pi-hole is down. Repo template systemd/resolved-pihole.conf.example
+  updated to match; live application needs one sudo sed + restart.
+- **Consequences**: Host queries get the same filtering as LAN devices;
+  a dead Pi-hole container adds seconds of delay per lookup until it
+  restarts (restart: unless-stopped bounds this). LAN-wide filtering
+  still depends on the Design 002 router DNS cutover.
+
+---
+
+## 2026-12-08T23:45:00-08:00 — Google Router DNS Cutover Completed (Design 002 Phase 2)
+
+- **Context**: Design 002 Phase 2 required pointing the Google router's
+  Custom DNS at the Pi-hole server so all LAN devices get filtering.
+  Operator completed the cutover in the Google Home app on 2026-12-09.
+- **Decision**: Accept cutover as done. Verified same day from the
+  server: dig @<ROUTER_IP> doubleclick.net returns 0.0.0.0 (blocked by
+  Pi-hole), example.com/google.com resolve normally, and 95/100 recent
+  Pi-hole queries originate from <ROUTER_IP> (expected: Google router
+  forwards all LAN DNS to Pi-hole, so per-client IPs are not visible).
+- **Consequences**: All LAN devices using the router for DNS now get
+  Pi-hole filtering, including resolution of the pihole.<DOMAIN> local
+  record. Remaining Design 002 work: IPv6 DNS-leak verification
+  (Phase 3) and rollback drill (Phase 4). Note the server host itself
+  still bypasses Pi-hole until the resolved drop-in change from the
+  previous entry is applied with sudo.
+
+---
+
+## 2026-12-08T23:55:00-08:00 — IPv6 DNS Leak Check Passed (Design 002 Phase 3 Complete)
+
+- **Context**: Design 002 §4.3 warned IPv6 RDNSS/DHCPv6 could advertise
+  ISP DNS to LAN clients, bypassing Pi-hole for AAAA queries.
+- **Decision**: Accept Phase 3 as verified. The advertised IPv6 DNS
+  (2601:... in the home /64) is the Google router itself, not ISP DNS:
+  ad domains queried against it return 0.0.0.0 (A) / :: (AAAA), normal
+  domains resolve. The router forwards both IPv4 and IPv6 DNS to
+  Pi-hole, so no leak exists on this network.
+- **Consequences**: No router IPv6 DNS change needed. Remaining
+  Design 002 item is Phase 4 only (Kuma DNS monitor already exists
+  from setup; emergency rollback procedure documented but not drilled).
+  Devices with their own encrypted-DNS VPNs (e.g. phone filtering apps)
+  still bypass LAN DNS by design.
+
+---
+
+## 2026-12-08T23:59:00-08:00 — Host DNS Pi-hole-First Applied Live
+
+- **Context**: Previous entry (host DNS Pi-hole-first) was repo-side
+  only; live application needed operator sudo.
+- **Decision**: Operator applied DNS=<SERVER_LAN_IP> 1.1.1.1 in
+  /etc/systemd/resolved.conf.d/pihole.conf and restarted
+  systemd-resolved on 2026-12-09.
+- **Consequences**: Verified live: host nslookup now shows
+  Server: <SERVER_LAN_IP>, doubleclick.net blocked (0.0.0.0/::),
+  example.com resolves. Host filtering now matches LAN devices;
+  public fallback retained for Pi-hole outages.
+
+---
+
+## 2026-12-08T23:59:30-08:00 — LAN IP Leak in DECISIONS.md: Forward-Scrub + Guardrail
+
+- **Context**: Commit b684627 (host-DNS-applied entry) contained the
+  literal server LAN IP twice, violating the AGENTS.md placeholder
+  rule. Expert subagent review: LOW exploitable risk (RFC1918,
+  unroutable; subnet is the router-vendor default and guessable from
+  repo contents) but a clear OPSEC/policy violation. The commit had
+  already propagated to a GitHub Release/tag and the gh-pages branch
+  (Pages site) via the auto-release/pages-sync workflows.
+- **Decision**: Forward-scrub (new commit replacing the literal IP
+  with <SERVER_LAN_IP>) because the GitHub main ruleset blocks
+  force-pushes, so a history rewrite was not available from git alone.
+  Deleted the bad tag (and its release) and the gh-pages branch so
+  pages-sync recreates it as a clean orphan from the scrubbed tree.
+  Residual: the literal IP remains in the single historical commit
+  b684627; tip tree, tags, and Pages are clean. Full purge remains
+  possible later by temporarily disabling the main ruleset in GitHub
+  Settings and force-pushing an amended history.
+- **Consequences**: Added scripts/check-no-lan-ip.sh (blocks literal
+  RFC1918 addresses in tracked files, allowlisting the documentation
+  example networks) wired into pre-commit and CI security.yml, since
+  stock gitleaks has no private-IP rule. Verified the check passes on
+  the clean tree and fails on a planted literal IP.

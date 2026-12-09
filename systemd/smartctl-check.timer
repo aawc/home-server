@@ -1,0 +1,18 @@
+# SMART Disk Health Check Timer
+# =============================================================================
+# Runs the smartctl-check.service daily at 03:00 AM.
+# Uses 25-hour heartbeat in Uptime Kuma Push monitor to detect missed runs.
+# =============================================================================
+
+[Unit]
+Description=Daily SMART disk health check
+Requires=smartctl-check.service
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+Persistent=true
+RandomizedDelaySec=30m
+AccuracySec=1h
+
+[Install]
+WantedBy=timers.target

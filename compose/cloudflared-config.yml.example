@@ -1,0 +1,22 @@
+# Cloudflare Tunnel Ingress Configuration (TEMPLATE)
+# =============================================================================
+# This .example template is tracked in Git. Render it to
+# compose/cloudflared-config.yml (gitignored, never commit - it contains
+# your real domain and tunnel ID), which compose mounts read-only:
+#   envsubst < compose/cloudflared-config.yml.example > compose/cloudflared-config.yml
+# (export DOMAIN and CLOUDFLARE_TUNNEL_ID from compose/.env first - see
+# docs/SETUP-GUIDE.md section 2.3.)
+# The tunnel-credentials.json (gitignored) must be placed alongside the
+# rendered file.
+# Single auth mode: credentials-file only. Do NOT set TUNNEL_TOKEN in compose
+# (token mode is remotely managed and overrides this local ingress).
+# =============================================================================
+
+tunnel: ${CLOUDFLARE_TUNNEL_ID}
+credentials-file: /etc/cloudflared/credentials.json
+ingress:
+  - hostname: photos.${DOMAIN}
+    service: http://immich_server:2283
+  - hostname: status.${DOMAIN}
+    service: http://uptime-kuma:3001
+  - service: http_status:404

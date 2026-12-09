@@ -1,0 +1,332 @@
+# Home Server — Docker Compose
+# =============================================================================
+# This file defines all containerized services for the home server.
+# Copy compose/.env.example to compose/.env (chmod 600) and fill in all
+# CHANGEME values. NEVER commit the actual .env file (it's in .gitignore).
+# All secret variables use ${VAR:?} required syntax (SECURITY-REVIEW H1):
+# missing values fail fast instead of starting containers with blank
+# passwords or 0.0.0.0 port binds.
+#
+# WARNING (SECURITY-REVIEW C1): image pins below were reconciled against the
+# LIVE host (docker images --digests, 2026-12-08). Before any `compose up`,
+# diff this file against live state (`docker ps`, `docker inspect`) — never
+# apply blindly; a version downgrade can corrupt Immich's DB schema.
+# External networks (immich_default, uptime-kuma_default, pihole_default)
+# must pre-exist: create with `docker network create <name>` if missing.
+# immich_backend is compose-managed and internal-only (no egress).
+# =============================================================================
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-hardening: &default-hardening
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  # ---------------------------------------------------------------------------
+  # Cloudflare Tunnel (remote HTTPS access for Immich & Uptime Kuma)
+  # ---------------------------------------------------------------------------
+  cloudflared:
+    # Deployed live from this file. Pinned by digest (2026-12-09 bump
+    # from stale 2024.12.0; SECURITY-REVIEW-2026-12-09 M6).
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    container_name: cloudflared
+    restart: unless-stopped
+    # Single auth mode (SECURITY-REVIEW H3): credentials-file + local config.
+    # Do NOT also set TUNNEL_TOKEN — token mode is remotely managed and would
+    # silently override the GitOps ingress in cloudflared-config.yml.
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    # Independent DNS: tunnel must survive a Pi-hole outage (Design 002 §4.9)
+    dns:
+      - 1.1.1.1
+      - 9.9.9.9
+    networks:
+      - immich_default
+      - uptime-kuma_default
+    volumes:
+      - ./cloudflared-config.yml:/etc/cloudflared/config.yml:ro
+      - ./tunnel-credentials.json:/etc/cloudflared/credentials.json:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    # No healthcheck: `cloudflared tunnel healthcheck` needs origin-cert
+    # REST API auth (cert.pem), which credentials-file mode does not mount;
+    # it always exits 1 ("Use cloudflared tunnel run to start tunnel")
+    # even while serving traffic. Monitor via Uptime Kuma HTTP monitors
+    # on https://photos.<DOMAIN>/api/server/ping instead (guide 5.7).
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 128M
+          pids: 128
+    logging: *default-logging
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # Optional: expose metrics for Prometheus scraping (bind to localhost only)
+    # ports:
+    #   - "127.0.0.1:2000:2000"
+
+  # ---------------------------------------------------------------------------
+  # Immich (self-hosted photo/video backup)
+  # ---------------------------------------------------------------------------
+  # Digest-pinned to the live deployment (2026-12-08). Update deliberately:
+  # back up DB first (docs/upgrade-procedure.md), read release notes.
+  immich_server:
+    image: ghcr.io/immich-app/immich-server:v3@sha256:fc880c1bf665b4aab1e74c15e56ab871225989cd546536e6b77e771869af06bd
+    container_name: immich_server
+    restart: unless-stopped
+    environment:
+      - DB_HOST=immich_postgres
+      - DB_USERNAME=${DB_USERNAME:?DB_USERNAME is required}
+      - DB_PASSWORD=${DB_PASSWORD:?DB_PASSWORD is required}
+      - DB_DATABASE_NAME=${DB_DATABASE_NAME:?DB_DATABASE_NAME is required}
+      - REDIS_HOST=immich_redis
+      - REDIS_PASSWORD=${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET is required}
+      - IMMICH_SERVER_URL=${IMMICH_SERVER_URL:-http://immich_server:2283}
+      - TZ=${TZ:-UTC}
+    volumes:
+      - ${IMMICH_DATA_DIR:?IMMICH_DATA_DIR is required}:/usr/src/app/upload
+    # Intel iGPU hardware acceleration (host has /dev/dri/renderD128)
+    devices:
+      - /dev/dri:/dev/dri
+    # LAN-IP bind only (SECURITY-REVIEW C2): never 0.0.0.0 — Docker-published
+    # ports bypass ufw; remote access is via cloudflared, not this port.
+    ports:
+      - "${SERVER_LAN_IP:?SERVER_LAN_IP is required}:2283:2283/tcp"
+    networks:
+      - immich_default
+      - immich_backend
+    depends_on:
+      immich_postgres:
+        condition: service_healthy
+      immich_redis:
+        condition: service_healthy
+    # NOTE: wget availability in the pinned image is unverified
+    # (SECURITY-REVIEW-2026-12-09 L2) - test at C1 migration.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:2283/api/server/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+          pids: 512
+    logging: *default-logging
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  immich_machine_learning:
+    image: ghcr.io/immich-app/immich-machine-learning:v3@sha256:739405742a79bd7447227c553bb62ed5491aa36acf00bc667af7f9c93b6fae91
+    container_name: immich_machine_learning
+    restart: unless-stopped
+    environment:
+      - TRANSFORMERS_CACHE=/cache
+    volumes:
+      - ${IMMICH_DATA_DIR:?IMMICH_DATA_DIR is required}/model-cache:/cache
+    networks:
+      - immich_backend
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+          pids: 256
+        # NOTE: no GPU reservation — host has Intel iGPU only (no NVIDIA).
+        # ML runs on CPU; hardware transcoding uses /dev/dri on immich_server.
+    logging: *default-logging
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  immich_postgres:
+    # Live deployment uses Immich's custom Postgres (vectorchord/pgvectors) —
+    # NOT stock postgres:16-alpine. Digest-pinned to live (2026-12-08).
+    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
+    container_name: immich_postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${DB_USERNAME:?DB_USERNAME is required}
+      - POSTGRES_PASSWORD=${DB_PASSWORD:?DB_PASSWORD is required}
+      - POSTGRES_DB=${DB_DATABASE_NAME:?DB_DATABASE_NAME is required}
+    volumes:
+      - ${IMMICH_DATA_DIR:?IMMICH_DATA_DIR is required}/postgres:/var/lib/postgresql/data
+    # Backend only (SECURITY-REVIEW H5): reachable by immich_server via the
+    # internal network; NOT on immich_default with cloudflared.
+    networks:
+      - immich_backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:?} -d ${DB_DATABASE_NAME:?}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+          pids: 256
+    logging: *default-logging
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+
+  immich_redis:
+    image: valkey/valkey:9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
+    container_name: immich_redis
+    restart: unless-stopped
+    # NOTE (SECURITY-REVIEW H2): password in argv is visible in `ps`/`docker
+    # inspect`. Docker group membership is root-equivalent; restrict it.
+    command: valkey-server --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    volumes:
+      - ${IMMICH_DATA_DIR:?IMMICH_DATA_DIR is required}/redis:/data
+    networks:
+      - immich_backend
+    healthcheck:
+      test: ["CMD", "valkey-cli", "-a", "${REDIS_PASSWORD:?}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+          pids: 256
+    logging: *default-logging
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  # ---------------------------------------------------------------------------
+  # Pi-hole (network-wide DNS filtering)
+  # ---------------------------------------------------------------------------
+  pihole:
+    # Live deployment is Pi-hole v6.6.1 (pihole.toml). Digest-pinned to live
+    # (2026-12-08) despite the floating tag. Do NOT use v5 2024.12 (v5 env
+    # vars / setupVars.conf no longer apply).
+    image: pihole/pihole:latest@sha256:66c798d79a95c2691f280329c3611dba1746117c61c9f331907ca35a06a52778
+    container_name: pihole
+    restart: unless-stopped
+    environment:
+      - TZ=${TZ:-UTC}
+      # v6: admin password env var (was WEBPASSWORD in v5)
+      - FTLCONF_webserver_api_password=${WEBPASSWORD:?WEBPASSWORD is required}
+      # v6: upstream DNS, semicolon-separated (see .env.example PIHOLE_DNS_UPSTREAMS)
+      - FTLCONF_dns_upstreams=${PIHOLE_DNS_UPSTREAMS:?PIHOLE_DNS_UPSTREAMS is required}
+      # DHCP must stay OFF: the Google router owns DHCP. Publishing 67/udp or
+      # enabling this risks a rogue DHCP server racing the router (Design 002 §4.6).
+      - FTLCONF_dhcp_active=false
+      # Privacy: 1 = anonymize client IPs in logs (Design 002 §4.8)
+      - FTLCONF_misc_privacyLevel=${PIHOLE_PRIVACY_LEVEL:-1}
+      # FTL DB retention in days (live default was 91; set deliberately)
+      - FTLCONF_misc_maxDBdays=${PIHOLE_MAX_DB_DAYS:-30}
+    volumes:
+      - ${IMMICH_DATA_DIR:?IMMICH_DATA_DIR is required}/pihole/etc:/etc/pihole
+      - ${IMMICH_DATA_DIR:?IMMICH_DATA_DIR is required}/pihole/dnsmasq:/etc/dnsmasq.d
+    networks:
+      - pihole_default
+    # SECURITY: bind to the LAN IP only — never 0.0.0.0/[::]. Docker-published
+    # ports bypass ufw; LAN-IP binding + scripts/firewall-pihole.sh (DOCKER-USER)
+    # are the actual controls (Design 002 §4.4). Ports 67/123 intentionally NOT
+    # published (DHCP off; Pi-hole is not an NTP server). Port 80 intentionally
+    # NOT published (SECURITY-REVIEW M6): use https://<SERVER_LAN_IP>/admin.
+    ports:
+      - "${SERVER_LAN_IP:?SERVER_LAN_IP is required}:53:53/tcp"
+      - "${SERVER_LAN_IP:?SERVER_LAN_IP is required}:53:53/udp"
+      - "${SERVER_LAN_IP:?SERVER_LAN_IP is required}:443:443/tcp"
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+          pids: 256
+    logging: *default-logging
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - CHOWN
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "pihole", "status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ---------------------------------------------------------------------------
+  # Uptime Kuma (monitoring & alerting)
+  # ---------------------------------------------------------------------------
+  uptime-kuma:
+    image: louislam/uptime-kuma:2@sha256:d4cc60d8f4f2b103425ae4206ddbb2f2cc8f01b3280c7b9f9b4f1a5dc9eb279e
+    container_name: uptime-kuma
+    restart: unless-stopped
+    environment:
+      - TZ=${TZ:-UTC}
+      # DB files (password hash) must not be world-readable (H2)
+      - UMASK=0077
+    volumes:
+      - ${IMMICH_DATA_DIR:?IMMICH_DATA_DIR is required}/uptime-kuma:/app/data
+    # LAN-IP bind only (SECURITY-REVIEW C2/H7): remote access via cloudflared
+    # + Cloudflare Access, never a 0.0.0.0 publication.
+    ports:
+      - "${SERVER_LAN_IP:?SERVER_LAN_IP is required}:3001:3001/tcp"
+    networks:
+      - uptime-kuma_default
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+          pids: 256
+    logging: *default-logging
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # NOTE: wget availability in the pinned image is unverified (L2) - test at C1 migration.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3001"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+networks:
+  immich_default:
+    external: true
+  uptime-kuma_default:
+    external: true
+  pihole_default:
+    external: true
+  # Internal backend network (SECURITY-REVIEW H5): postgres/redis/ML are
+  # reachable only from immich_server; no egress, not shared with cloudflared.
+  immich_backend:
+    name: immich_backend
+    internal: true

@@ -1,0 +1,43 @@
+# SMART Disk Health Check Service
+# =============================================================================
+# Runs smartctl health check and reports to Uptime Kuma Push monitor.
+# Requires UPTIME_KUMA_PUSH_TOKEN and SERVER_LAN_IP in /etc/default/smartctl-check
+# SECURITY-REVIEW M4: checks overall health AND logs key attributes
+# (temperature, reallocated sectors); push failures fail the unit loudly
+# (no `|| true` masking). Token travels in the push URL — keep the push
+# path on the LAN/localhost only, never expose :3001 beyond the LAN.
+# $$ escaping below defers variable expansion to bash so systemd does
+# not expand the token into the unit's argv (/proc/<pid>/cmdline); the
+# token still appears in curl's argv for the seconds curl runs.
+# =============================================================================
+
+[Unit]
+Description=SMART disk health check with Uptime Kuma push
+Documentation=https://www.smartmontools.org/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/default/smartctl-check
+ExecStart=/bin/bash -c '\
+  DISK="$${PRIMARY_DISK:?PRIMARY_DISK is required}" && \
+  TOKEN="$${UPTIME_KUMA_PUSH_TOKEN:?UPTIME_KUMA_PUSH_TOKEN is required}" && \
+  HOST="$${SERVER_LAN_IP:-127.0.0.1}" && \
+  OUT=$(smartctl -H -A "$DISK") && \
+  echo "$OUT" | grep -E "SMART overall-health|Temperature_Celsius|Reallocated_Sector_Ct|Current_Pending_Sector" && \
+  if echo "$OUT" | grep -q "PASSED"; then \
+    curl -fsS "http://${HOST}:3001/api/push/${TOKEN}?status=up&msg=PASSED"; \
+  else \
+    curl -fsS "http://${HOST}:3001/api/push/${TOKEN}?status=down&msg=FAILED" || true; \
+    exit 1; \
+  fi'
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

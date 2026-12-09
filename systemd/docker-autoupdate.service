@@ -1,0 +1,22 @@
+[Unit]
+Description=Daily Docker auto-update (Immich + Uptime Kuma)
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# Run as the operator (docker group), not root. Replace <USER> at
+# install time (see docs/runbooks/docker-autoupdate.md).
+User=<USER>
+SupplementaryGroups=docker
+# Optional: HEALTHCHECKS_URL=https://hc-ping.com/<token> (600 file)
+EnvironmentFile=-/etc/docker-autoupdate.env
+ExecStart=/usr/local/bin/docker-autoupdate.sh
+# Image pulls can take a few minutes on slow links
+TimeoutStartSec=30min
+NoNewPrivileges=true
+ProtectSystem=full
+CapabilityBoundingSet=
+# NOTE: no PrivateTmp - the script's flock lock file must be shared
+# across invocations to mutual-exclude concurrent runs.
