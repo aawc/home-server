@@ -250,3 +250,24 @@ All significant architectural, tooling, security, and operational decisions for 
   the tunnel, and a stale bind mount needs --force-recreate to pick up
   permission changes. The pre-hardening Pi-hole backup containing the
   old literal password was deleted after verification.
+
+---
+
+## 2026-12-08T23:35:00-08:00 — Host DNS: Pi-hole First With Public Fallback
+
+- **Context**: Host resolved via /etc/systemd/resolved.conf.d/pihole.conf
+  (DNS=1.1.1.1 only), so host queries bypassed Pi-hole entirely
+  (doubleclick.net resolved normally on the server itself while Pi-hole
+  correctly returned 0.0.0.0 when queried directly). This was the
+  Design 002 §4.4 posture: host independence from Pi-hole so apt/docker
+  survive a Pi-hole outage.
+- **Decision**: Host DNS becomes Pi-hole first with public fallback
+  (DNS=<SERVER_LAN_IP> 1.1.1.1 in the resolved drop-in). systemd-resolved
+  fails over to the public server if Pi-hole is unreachable, preserving
+  the outage-resilience property at the cost of brief timeouts while
+  Pi-hole is down. Repo template systemd/resolved-pihole.conf.example
+  updated to match; live application needs one sudo sed + restart.
+- **Consequences**: Host queries get the same filtering as LAN devices;
+  a dead Pi-hole container adds seconds of delay per lookup until it
+  restarts (restart: unless-stopped bounds this). LAN-wide filtering
+  still depends on the Design 002 router DNS cutover.
