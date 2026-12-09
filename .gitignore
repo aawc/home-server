@@ -33,3 +33,16 @@ Thumbs.db
 *~
 .vscode/
 .idea/
+id_rsa
+id_ed25519
+id_ecdsa
+*.sql.gz
+*.log
+*secret*
+*.kdbx
+upload/
+profile/
+thumbs/
+encoded-video/
+model-cache/
+redis/
