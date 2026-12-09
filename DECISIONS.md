@@ -321,3 +321,28 @@ All significant architectural, tooling, security, and operational decisions for 
   Server: <SERVER_LAN_IP>, doubleclick.net blocked (0.0.0.0/::),
   example.com resolves. Host filtering now matches LAN devices;
   public fallback retained for Pi-hole outages.
+
+---
+
+## 2026-12-08T23:59:30-08:00 — LAN IP Leak in DECISIONS.md: Forward-Scrub + Guardrail
+
+- **Context**: Commit b684627 (host-DNS-applied entry) contained the
+  literal server LAN IP twice, violating the AGENTS.md placeholder
+  rule. Expert subagent review: LOW exploitable risk (RFC1918,
+  unroutable; subnet is the router-vendor default and guessable from
+  repo contents) but a clear OPSEC/policy violation. The commit had
+  already propagated to a GitHub Release/tag and the gh-pages branch
+  (Pages site) via the auto-release/pages-sync workflows.
+- **Decision**: Forward-scrubbed first (the GitHub main ruleset
+  blocked force-pushes), deleted the bad tag/release and the
+  gh-pages branch so pages-sync recreated it as a clean orphan.
+  Then, after the operator disabled the main ruleset, history was
+  rewritten: the leaked commit was replayed with placeholders (the
+  interim scrub commit dropped), post-leak tags deleted, and main
+  force-pushed. Verified: the literal IP no longer appears in any
+  reachable history, tag, or Pages tree (git log -S clean).
+- **Consequences**: Added scripts/check-no-lan-ip.sh (blocks literal
+  RFC1918 addresses in tracked files, allowlisting the documentation
+  example networks) wired into pre-commit and CI security.yml, since
+  stock gitleaks has no private-IP rule. Verified the check passes on
+  the clean tree and fails on a planted literal IP.
