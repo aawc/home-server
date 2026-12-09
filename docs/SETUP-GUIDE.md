@@ -265,24 +265,30 @@ without opening any router ports.
    `~/.cloudflared/cert.pem`):
    ```bash
    mkdir -p ~/.cloudflared
-   docker run --rm -it --user "$(id -u):$(id -g)" -e HOME=/home/nonroot -v "$HOME/.cloudflared:/home/nonroot/.cloudflared" \
+   docker run --rm -it --user "$(id -u):$(id -g)" -e HOME="$HOME" -v "$HOME/.cloudflared:$HOME/.cloudflared" \
      cloudflare/cloudflared tunnel login
    ```
+   > **fish shell?** Use `--user (id -u):(id -g)` (no `$`, no quotes) instead
+   > of `"$(id -u):$(id -g)"`. `$HOME` and `\` line continuation work the same.
+
 2. Create the tunnel (prints the Tunnel ID and writes
    `~/.cloudflared/<TUNNEL_ID>.json` — **this file is your credentials.json**):
    ```bash
-   docker run --rm -it --user "$(id -u):$(id -g)" -e HOME=/home/nonroot -v "$HOME/.cloudflared:/home/nonroot/.cloudflared" \
+   docker run --rm -it --user "$(id -u):$(id -g)" -e HOME="$HOME" -v "$HOME/.cloudflared:$HOME/.cloudflared" \
      cloudflare/cloudflared tunnel create immich-tunnel
    ```
-> **Permission denied writing cert.pem?** The container's `nonroot` user
+> **Permission denied (`open /home/nonroot/.cloudflared` or writing
+> cert.pem)?** Do not use `-e HOME=/home/nonroot` with a mapped host UID:
+> cloudflared resolves `/home/nonroot` to the image's `nonroot` passwd user
 > (uid 65532 in current `cloudflare/cloudflared:latest` — verify with
 > `docker image inspect cloudflare/cloudflared:latest --format '{{.Config.User}}'`)
-> can't write to your host-owned `~/.cloudflared`. The
-> `--user "$(id -u):$(id -g)"` flag above maps your host UID in — keep it
-> on both commands. `-e HOME=/home/nonroot` is also required: with a mapped
-> UID there is no passwd entry, so `HOME` defaults to `/` and cloudflared
-> tries to create `/.cloudflared` (`mkdir /.cloudflared: permission denied`
-> means this flag is missing). Run `login` first and verify
+> and refuses to open the directory as your host UID, even on a
+> world-writable directory. Mirroring your host `$HOME` (above) avoids
+> that passwd lookup. The `--user "$(id -u):$(id -g)"` flag maps your host
+> UID in — keep it on both commands, and `-e HOME="$HOME"` is required:
+> with a mapped UID there is no passwd entry, so `HOME` defaults to `/`
+> and cloudflared tries to create `/.cloudflared` (`mkdir /.cloudflared:
+> permission denied` means this flag is missing). Run `login` first and verify
 > `~/.cloudflared/cert.pem` exists before `create` — without it, create
 > fails with "Error locating origin cert".
 > **Already chowned to 65534:65534 (older guide) or still denied?** Neither
@@ -290,9 +296,10 @@ without opening any router ports.
 > no write permission). Restore ownership to yourself and keep both flags:
 > `sudo chown -R "$(id -u):$(id -g)" ~/.cloudflared && chmod 700 ~/.cloudflared`,
 > then re-run the `login` command above.
-> (Alternative, not recommended: `sudo chown -R 65532:65532 ~/.cloudflared`
-> and drop both flags — files are then owned by 65532 and harder to
-> inspect/copy as your user.)
+> (Alternative, not recommended: `sudo chown -R 65532:65532 ~/.cloudflared`,
+> drop `--user`, and use `-e HOME=/home/nonroot` with mount
+> `/home/nonroot/.cloudflared` — files are then owned by 65532 and harder
+> to inspect/copy as your user.)
 
 3. Install it where compose expects it (gitignored, never committed) and
    record the Tunnel ID in `.env` as `CLOUDFLARE_TUNNEL_ID`:
