@@ -128,3 +128,15 @@ All significant architectural, tooling, security, and operational decisions for 
   - `:latest` with watchtower: Unpredictable upgrades, schema migration risks.
 - **Consequences**: Predictable, reviewable upgrades. Mobile app version lockstep documented.
 
+
+---
+
+## 2026-12-08T17:42:00-08:00 — Design 002 Expert Review: Docker Bypass, v6 Drift & Encrypted Upstreams
+
+- **Context**: DevOps/security review of `002-pihole-router-dns.md` plus a read-only live audit (`docker inspect/exec`, `ss`, `resolvectl`, `dig`). Live Pi-hole is v6.6.1 on `:latest` with `pihole.toml`; repo compose pinned v5 (`2024.12`) with mixed v5/v6 env vars. Live upstreams are plain `1.1.1.1`/`8.8.8.8` with `dnssec = false`; ports published on `0.0.0.0`/`[::]`; host on Wi-Fi with resolved in uplink mode and independent DNS.
+- **Decision**:
+  1. Correct compose to Pi-hole v6 (`FTLCONF_*` vars, pinned verified tag), bind all published ports to `<SERVER_LAN_IP>` only, and do not publish `67`/`123` (DHCP stays off — no rogue-DHCP risk). `ufw` alone is not a control for Docker-published ports (Docker bypasses it); add `DOCKER-USER` rules via `scripts/firewall-pihole.sh`.
+  2. Prefer Unbound/encrypted upstreams over plain UDP/53 and enable DNSSEC validation; record plain upstreams as interim-only.
+  3. Keep host `systemd-resolved` upstreams independent of Pi-hole (drop-in template, never hand-edit `/etc/resolv.conf`); give `cloudflared` explicit independent `dns:` so a Pi-hole outage cannot cascade into a tunnel outage.
+  4. Treat Google Custom DNS mechanism (DHCP-handed vs router-forwarded, possible mandatory Secondary DNS) and rollback propagation (lease/TTL) as verify-empirically items in Phases 2–3; create the Uptime Kuma DNS monitor before cutover.
+- **Consequences**: Repo-side hardening is implemented and validated (`docker compose config`, live audit script run); physical steps (wired Ethernet, router DNS change, verification, rollback drill) remain pending and are tracked in Design 002's Implementation Progress. Pi-hole config backup gap and log-growth bounds are documented in Design 002 §4.8.
