@@ -333,15 +333,14 @@ All significant architectural, tooling, security, and operational decisions for 
   repo contents) but a clear OPSEC/policy violation. The commit had
   already propagated to a GitHub Release/tag and the gh-pages branch
   (Pages site) via the auto-release/pages-sync workflows.
-- **Decision**: Forward-scrub (new commit replacing the literal IP
-  with <SERVER_LAN_IP>) because the GitHub main ruleset blocks
-  force-pushes, so a history rewrite was not available from git alone.
-  Deleted the bad tag (and its release) and the gh-pages branch so
-  pages-sync recreates it as a clean orphan from the scrubbed tree.
-  Residual: the literal IP remains in the single historical commit
-  b684627; tip tree, tags, and Pages are clean. Full purge remains
-  possible later by temporarily disabling the main ruleset in GitHub
-  Settings and force-pushing an amended history.
+- **Decision**: Forward-scrubbed first (the GitHub main ruleset
+  blocked force-pushes), deleted the bad tag/release and the
+  gh-pages branch so pages-sync recreated it as a clean orphan.
+  Then, after the operator disabled the main ruleset, history was
+  rewritten: the leaked commit was replayed with placeholders (the
+  interim scrub commit dropped), post-leak tags deleted, and main
+  force-pushed. Verified: the literal IP no longer appears in any
+  reachable history, tag, or Pages tree (git log -S clean).
 - **Consequences**: Added scripts/check-no-lan-ip.sh (blocks literal
   RFC1918 addresses in tracked files, allowlisting the documentation
   example networks) wired into pre-commit and CI security.yml, since
