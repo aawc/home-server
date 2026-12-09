@@ -22,11 +22,15 @@ All AI assistants and contributors should read [`AGENTS.md`](./AGENTS.md) before
 ├── .github/copilot-instructions.md  # GitHub Copilot entry point
 ├── DECISIONS.md                     # Timestamped Architecture Decision Log
 ├── README.md                        # This file
+├── compose/                         # Docker Compose stack + .env.example + cloudflared config
+├── systemd/                         # restic backup, SMART check, resolved drop-in templates
+├── scripts/                         # Audit / verify / firewall / import helpers
 └── docs/
-    └── design/                      # Architecture & feature design documents
+    ├── design/                      # Architecture & feature design documents
+    └── REVIEW.md                    # Repository review (2026-12-08)
 ```
 
 ## Design Documents
 
 - [`001-immich-remote-access-and-backup.md`](./docs/design/001-immich-remote-access-and-backup.md) — **Approved**: Immich remote access (Cloudflare Tunnel) and low-cost off-site encrypted backup (`restic` + Backblaze B2). See the Implementation Progress checklist inside for current state.
-- [`002-pihole-router-dns.md`](./docs/design/002-pihole-router-dns.md) — **Proposed**: Configure the Docker Pi-hole instance as the primary LAN DNS resolver for the home Google router.
+- [`002-pihole-router-dns.md`](./docs/design/002-pihole-router-dns.md) — **Approved with expert-review corrections**: Configure the Docker Pi-hole instance as the primary LAN DNS resolver for the home Google router. Repo-side hardening implemented; physical cutover pending (see Implementation Progress inside).

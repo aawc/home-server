@@ -37,7 +37,7 @@
 | **Network** | Connected over **Wi-Fi** on a private `/24` LAN (`<SERVER_LAN_IP>`); wired **Ethernet** interface is currently **DOWN**. |
 | **Firewall / VPN** | Host firewall (`ufw`) is **active**. `tailscaled` is installed/active on the host. |
 | **Docker** | Docker Engine + Docker Compose v5 installed. |
-| **Existing Containers** | **Immich** (`immich_server:v3` on port `2283`, `immich_machine_learning:v3`, `immich_postgres`, `valkey/valkey:9`) deployed at `<IMMICH_DIR>`. **Pi-hole** (`pihole/pihole:latest`) binding ports `53`, `67`, `80`, `443`, `123`. **Uptime Kuma** (`louislam/uptime-kuma:2`) on port `3001`. |
+| **Existing Containers** | **Immich** (`immich_server:v3` on port `2283`, `immich_machine_learning:v3`, `immich_postgres`, `valkey/valkey:9`) deployed at `<IMMICH_DIR>`. **Pi-hole** (`pihole/pihole:latest`, live v6.6.1) publishing ports `53`, `80`, `443` (`67`/`123` exposed but unpublished; DHCP off — see Design 002). **Uptime Kuma** (`louislam/uptime-kuma:2`) on port `3001`. |
 
 ### 2.2 Assumptions
 
@@ -91,7 +91,7 @@ Run `cloudflared` in Docker on the home server and expose `photos.yourdomain.com
 
 **Why this fits the current setup best:**
 - **Compatible with phone DNS-filtering VPNs**: Mobile apps connect to `https://photos.yourdomain.com` over standard HTTPS—no second VPN needed.
-- **No port 80/443 conflict with Pi-hole**: Pi-hole currently binds `0.0.0.0:80` and `0.0.0.0:443`. `cloudflared` initiates an **outbound-only** connection to Cloudflare Edge and forwards traffic internally to `http://immich_server:2283` (via shared Docker network) or `http://uptime-kuma:3001`, requiring zero host port bindings.
+- **No port 80/443 conflict with Pi-hole**: Pi-hole currently binds `0.0.0.0:80` and `0.0.0.0:443` (hardening to LAN-IP-only binds tracked in Design 002 §4.4). `cloudflared` initiates an **outbound-only** connection to Cloudflare Edge and forwards traffic internally to `http://immich_server:2283` (via shared Docker network) or `http://uptime-kuma:3001`, requiring zero host port bindings.
 - **Zero open router ports & CGNAT-proof**: `ufw` stays locked down and no port forwarding is needed on the home router.
 - **Free TLS & Edge Security**: Automatic HTTPS certificates, DDoS mitigation, and Cloudflare WAF rules (country geo-blocking, rate-limiting, managed rulesets).
 - **Home Wi-Fi Fast Path**: Immich's mobile app supports **Automatic URL Switching** (local URL `http://<SERVER_LAN_IP>:2283` when connected to your home Wi-Fi SSID, external URL `https://photos.yourdomain.com` otherwise). This gives full LAN speed at home and bypasses Cloudflare's upload size limit for large videos.
@@ -401,4 +401,4 @@ Immich stores generated caches alongside originals. Even though photos also exis
 
 ## 9. Future Planned Work (Out of Scope for This Design)
 
-- **`002-pihole-router-dns.md` — Pi-hole as Primary LAN DNS for Google Router**: Configure the existing Docker Pi-hole container as the DNS resolver for the home Google router. Kept separate from this design to keep changes atomic; shares the **Phase 0 wired Ethernet** prerequisite (a LAN-wide DNS resolver should not depend on Wi-Fi).
+- **`002-pihole-router-dns.md` — Pi-hole as Primary LAN DNS for Google Router**: Configure the existing Docker Pi-hole container as the DNS resolver for the home Google router. Kept separate from this design to keep changes atomic; shares the **Phase 0 wired Ethernet** prerequisite (a LAN-wide DNS resolver should not depend on Wi-Fi). Repo-side hardening (v6 compose, LAN-IP binds, audit/verify/firewall scripts) is implemented; physical cutover pending — see Design 002 Implementation Progress.
