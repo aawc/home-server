@@ -275,14 +275,24 @@ without opening any router ports.
      cloudflare/cloudflared tunnel create immich-tunnel
    ```
 > **Permission denied writing cert.pem?** The container's `nonroot` user
-> (uid 65534) can't write to your host-owned `~/.cloudflared`. The
+> (uid 65532 in current `cloudflare/cloudflared:latest` — verify with
+> `docker image inspect cloudflare/cloudflared:latest --format '{{.Config.User}}'`)
+> can't write to your host-owned `~/.cloudflared`. The
 > `--user "$(id -u):$(id -g)"` flag above maps your host UID in — keep it
 > on both commands. `-e HOME=/home/nonroot` is also required: with a mapped
 > UID there is no passwd entry, so `HOME` defaults to `/` and cloudflared
-> tries to create `/.cloudflared`. Run `login` first and verify
+> tries to create `/.cloudflared` (`mkdir /.cloudflared: permission denied`
+> means this flag is missing). Run `login` first and verify
 > `~/.cloudflared/cert.pem` exists before `create` — without it, create
 > fails with "Error locating origin cert".
-> (Alternative: `sudo chown -R 65534:65534 ~/.cloudflared` and drop both flags.)
+> **Already chowned to 65534:65534 (older guide) or still denied?** Neither
+> your user nor uid 65532 can write a 65534-owned directory ("others" have
+> no write permission). Restore ownership to yourself and keep both flags:
+> `sudo chown -R "$(id -u):$(id -g)" ~/.cloudflared && chmod 700 ~/.cloudflared`,
+> then re-run the `login` command above.
+> (Alternative, not recommended: `sudo chown -R 65532:65532 ~/.cloudflared`
+> and drop both flags — files are then owned by 65532 and harder to
+> inspect/copy as your user.)
 
 3. Install it where compose expects it (gitignored, never committed) and
    record the Tunnel ID in `.env` as `CLOUDFLARE_TUNNEL_ID`:
