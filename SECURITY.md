@@ -52,6 +52,17 @@ document.
 | Backup integrity | Host compromise deletes B2 | B2 Object Lock + split keys (C3) |
 | Supply chain | Malicious image / stale vulns | Digest pins, Dependabot, CI validation (H4) |
 
+## Trust Boundary: Docker Access
+
+Anyone who can run `docker inspect` (docker group, sudo) can read
+container environment secrets and mounted secret files — treat
+docker-group membership as root-equivalent and restrict it
+accordingly. Secrets in container env/argv (e.g. Redis
+`--requirepass`, the SMART push URL while curl runs, immich-go
+`--api-key`) are visible to that trust boundary by design; file-based
+secrets (600 env files, mounted credentials) are preferred wherever
+the upstream supports them.
+
 ## Disclosure
 
 The maintainer will coordinate disclosure with affected upstream projects

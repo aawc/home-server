@@ -6,6 +6,9 @@
 # (temperature, reallocated sectors); push failures fail the unit loudly
 # (no `|| true` masking). Token travels in the push URL — keep the push
 # path on the LAN/localhost only, never expose :3001 beyond the LAN.
+# $$ escaping below defers variable expansion to bash so systemd does
+# not expand the token into the unit's argv (/proc/<pid>/cmdline); the
+# token still appears in curl's argv for the seconds curl runs.
 # =============================================================================
 
 [Unit]
@@ -18,9 +21,9 @@ Wants=network-online.target
 Type=oneshot
 EnvironmentFile=/etc/default/smartctl-check
 ExecStart=/bin/bash -c '\
-  DISK="${PRIMARY_DISK:?PRIMARY_DISK is required}" && \
-  TOKEN="${UPTIME_KUMA_PUSH_TOKEN:?UPTIME_KUMA_PUSH_TOKEN is required}" && \
-  HOST="${SERVER_LAN_IP:-127.0.0.1}" && \
+  DISK="$${PRIMARY_DISK:?PRIMARY_DISK is required}" && \
+  TOKEN="$${UPTIME_KUMA_PUSH_TOKEN:?UPTIME_KUMA_PUSH_TOKEN is required}" && \
+  HOST="$${SERVER_LAN_IP:-127.0.0.1}" && \
   OUT=$(smartctl -H -A "$DISK") && \
   echo "$OUT" | grep -E "SMART overall-health|Temperature_Celsius|Reallocated_Sector_Ct|Current_Pending_Sector" && \
   if echo "$OUT" | grep -q "PASSED"; then \

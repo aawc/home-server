@@ -72,7 +72,7 @@ secure and works behind carrier-grade NAT.
 
 ### 0.1 Install Ubuntu Server (if not already done)
 Download Ubuntu Server 24.04 LTS, flash to USB (Rufus / BalenaEtcher), boot
-the server, install with defaults. Create a user (e.g., `serveradmin`).
+the server, install with defaults. Create a user (e.g., `<USER>`).
 
 ### 0.2 Connect via Wired Ethernet
 Plug an Ethernet cable from the server to your router. **Disable Wi-Fi** on
@@ -223,7 +223,7 @@ value. Here's what each one means:
 | `AWS_SECRET_ACCESS_KEY` | Backblaze B2 Application Key | From Backblaze (Phase 5.1) |
 | `RESTIC_REPOSITORY` | B2 repo URL | `s3:https://s3.us-west-004.backblazeb2.com/immich-backup` |
 | `RESTIC_PASSWORD` | Restic encryption password | `openssl rand -base64 32` — **SAVE THIS SECURELY** |
-| `IMMICH_DATA_DIR` | Where Immich data lives on host | `/home/serveradmin/immich-data` |
+| `IMMICH_DATA_DIR` | Where Immich data lives on host | `/home/<USER>/immich-data` |
 | `SERVER_LAN_IP` | Your static LAN IP from Phase 0.3 | `192.168.1.10` |
 | `LAN_SUBNET` | Your LAN in CIDR | `192.168.1.0/24` |
 | `DOMAIN` | Your domain | `yourdomain.com` |
@@ -373,7 +373,8 @@ them first, or they will be replaced with empty strings:
 ```bash
 cd ~/home-server/compose
 # bash/zsh:
-set -a; source .env; set +a
+export DOMAIN="$(grep '^DOMAIN=' .env | cut -d= -f2-)"
+export CLOUDFLARE_TUNNEL_ID="$(grep '^CLOUDFLARE_TUNNEL_ID=' .env | cut -d= -f2-)"
 # fish instead:
 set -x DOMAIN (grep '^DOMAIN=' .env | string replace 'DOMAIN=' '')
 set -x CLOUDFLARE_TUNNEL_ID (grep '^CLOUDFLARE_TUNNEL_ID=' .env | string replace 'CLOUDFLARE_TUNNEL_ID=' '')
@@ -419,12 +420,12 @@ docker compose pull
 ```
 This ensures you get the exact digest-pinned versions from `compose.yaml`.
 
-### 3.2 Start Everything
+### 3.3 Start Everything
 ```bash
 docker compose up -d
 ```
 
-### 3.3 Wait for Healthy (max 2 minutes)
+### 3.4 Wait for Healthy (max 2 minutes)
 ```bash
 for i in {1..24}; do
   if docker compose ps --format '{{.Status}}' | grep -q unhealthy; then
@@ -441,18 +442,18 @@ for i in {1..24}; do
 done
 ```
 
-### 3.4 Test Local Access
+### 3.5 Test Local Access
 - Immich: `http://<SERVER_LAN_IP>:2283` → create admin account
 - Pi-hole: `https://<SERVER_LAN_IP>/admin` → login with `FTLCONF_webserver_api_password`
   - **Note**: Port 80 (HTTP) is intentionally not published for security.
     Use HTTPS (`443`). The cert is self-signed — accept the browser warning.
 - Uptime Kuma: `http://<SERVER_LAN_IP>:3001` → create admin account
 
-### 3.5 Test Remote Access (from phone on cellular, Wi-Fi off)
+### 3.6 Test Remote Access (from phone on cellular, Wi-Fi off)
 - `https://photos.yourdomain.com` → Immich login
 - `https://status.yourdomain.com` → Cloudflare Access email OTP → Uptime Kuma
 
-### 3.6 Immich Mobile App Setup
+### 3.7 Immich Mobile App Setup
 1. Install **Immich** app on Android/iOS.
 2. Sign in using `https://photos.yourdomain.com` (works anywhere, even with
    your DNS-filtering VPN active).
@@ -514,11 +515,11 @@ renewal.
 3. **Enable Object Lock** on the bucket (Backblaze dashboard → Bucket
    Settings → Object Lock → Enable). This prevents *anyone* (including a
    compromised host) from deleting backup history.
-5. **App Keys** → **Add Application Key** → name `home-server-backup` →
+4. **App Keys** → **Add Application Key** → name `home-server-backup` →
    **Read/Write/List/Delete** → **Create**.
-6. Copy `keyID` and `applicationKey` → put in `.env` as
+5. Copy `keyID` and `applicationKey` → put in `.env` as
    `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
-7. **Create a SECOND key** for restores only: **Read/List** only. Store
+6. **Create a SECOND key** for restores only: **Read/List** only. Store
    this offline (password manager + printed).
 
 ### 5.2 Configure Restic on the Host
@@ -529,7 +530,7 @@ AWS_ACCESS_KEY_ID=<your-keyID>
 AWS_SECRET_ACCESS_KEY=<your-applicationKey>
 RESTIC_REPOSITORY=s3:https://s3.us-west-004.backblazeb2.com/immich-backup
 RESTIC_PASSWORD=<your-RESTIC_PASSWORD-from-.env>
-IMMICH_DATA_DIR=/home/serveradmin/immich-data
+IMMICH_DATA_DIR=/home/<USER>/immich-data
 EOF
 sudo chmod 600 /etc/restic/b2.env
 sudo chown root:root /etc/restic/b2.env
@@ -654,7 +655,7 @@ sudo systemctl enable --now firewall-pihole.service
 | **Secret rotation** | Annually | Follow `docs/secret-rotation.md` |
 | **Disk health** | Continuous | Uptime Kuma alerts on SMART failure |
 | **Tunnel health** | Continuous | Uptime Kuma alerts on HTTP/DNS failure |
-| **Docker cleanup** | Monthly | `docker image prune -a --filter "until=168h"` |
+| **Docker cleanup** | Monthly | `docker image prune --filter "until=168h"` (dangling only — never `-a`: keep previous Immich/Kuma images for rollback, see runbook docker-autoupdate) |
 
 ### Automatic Daily Updates (Immich + Uptime Kuma)
 One-time install (needs sudo), then Immich and Uptime Kuma update

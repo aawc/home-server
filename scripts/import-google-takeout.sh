@@ -20,7 +20,12 @@ set -euo pipefail
 
 # Configuration (override via environment variables)
 IMMICH_URL="${IMMICH_URL:-https://photos.yourdomain.com}"  # prefer HTTPS; localhost HTTP only for local testing
-IMMICH_API_KEY="${IMMICH_API_KEY:-CHANGEME_IMMICH_API_KEY}"
+# API key: prefer a 600 file (IMMICH_API_KEY_FILE) over env vars.
+if [[ -n "${IMMICH_API_KEY_FILE:-}" ]]; then
+    IMMICH_API_KEY="$(cat "$IMMICH_API_KEY_FILE")"
+else
+    IMMICH_API_KEY="${IMMICH_API_KEY:-CHANGEME_IMMICH_API_KEY}"
+fi
 TAKEOUT_DIR="${TAKEOUT_DIR:-$HOME/takeout-extracted}"
 IMMICH_GO_BIN="${IMMICH_GO_BIN:-immich-go}"
 
@@ -38,6 +43,13 @@ log_error() { echo -e "${RED}[ERROR]${NC} $*"; }
 if ! command -v "$IMMICH_GO_BIN" &> /dev/null; then
     log_error "immich-go not found in PATH. Install from https://github.com/immich-app/immich-go"
     exit 1
+fi
+
+# Optional integrity check: set IMMICH_GO_SHA256 to the expected digest
+# of the pinned immich-go binary to enforce it at runtime.
+if [[ -n "${IMMICH_GO_SHA256:-}" ]]; then
+    actual=$(sha256sum "$IMMICH_GO_BIN" | awk '{print $1}')
+    [[ "$actual" == "$IMMICH_GO_SHA256" ]] || { log_error "immich-go SHA256 mismatch (expected $IMMICH_GO_SHA256, got $actual)"; exit 1; }
 fi
 
 if [[ ! -d "$TAKEOUT_DIR" ]]; then

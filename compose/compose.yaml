@@ -311,6 +311,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    # NOTE: wget availability in the pinned image is unverified (L2) - test at C1 migration.
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:3001"]
       interval: 30s

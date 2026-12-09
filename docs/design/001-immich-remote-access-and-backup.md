@@ -6,11 +6,11 @@
 ### Implementation Progress
 - [x] Design document created, sanitized for public Git, and approved
 - [x] Immich admin account initialized (`isInitialized: true`, `isOnboarded: true`)
-- [ ] Phase 0: Install `smartmontools`, switch to wired Ethernet + router DHCP reservation, verify Immich automatic DB backups
-- [ ] Phase 1: Cloudflare DNS + `cloudflared` tunnel deployment
+- [ ] Phase 0: Install `smartmontools`, switch to wired Ethernet + router DHCP reservation, verify Immich automatic DB backups (wired Ethernet done 2026-12-09; rest pending)
+- [x] Phase 1: Cloudflare DNS + `cloudflared` tunnel deployment (live 2026-12-09, both hostnames verified)
 - [ ] Phase 2: Immich mobile apps (Android & iOS) + `immich-go` Google Takeout migration
 - [ ] Phase 3: `restic` + Backblaze B2 off-site backup + `systemd` timer + restore drill
-- [ ] Phase 4: Immich 2FA + second user account, Cloudflare WAF, Uptime Kuma monitors (Immich ping + SMART Push)
+- [ ] Phase 4: Immich 2FA + second user account, Cloudflare WAF, Uptime Kuma monitors (Immich ping + SMART Push) (Kuma monitors partially created 2026-12-09; 2FA/WAF dashboard check pending, SECURITY-REVIEW-2026-12-09 L7)
 
 ---
 

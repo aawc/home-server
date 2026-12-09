@@ -7,8 +7,9 @@ tunnel "Unhealthy".
 ## Diagnosis
 
 ```bash
+cd ~/home-server/compose
 # 1. Check cloudflared container
-docker compose -f compose/compose.yaml ps cloudflared
+docker compose ps cloudflared
 docker logs cloudflared --tail 50
 
 # 2. Check tunnel health in Cloudflare dashboard
@@ -23,7 +24,7 @@ curl -I https://cloudflare.com
 | Cause | Fix |
 |-------|-----|
 | Host internet down | Check `ping 1.1.1.1`, router, ISP |
-| `cloudflared` crashed | `docker compose restart cloudflared` |
+| `cloudflared` crashed | `docker compose restart cloudflared` (from `~/home-server/compose`) |
 | Tunnel credentials expired | Recreate tunnel (see `docs/secret-rotation.md` section 3) |
 | Cloudflare edge issue | Check Cloudflare status page; wait |
 

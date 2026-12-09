@@ -1,5 +1,10 @@
 # Repository Review: Home Server Infrastructure
 
+> **Superseded (2026-12-09):** historical review at commit `c69e137`. For
+> current state see `docs/SECURITY-REVIEW.md` (2026-12-08 remediation) and
+> `docs/SECURITY-REVIEW-2026-12-09.md` (latest expert review + remediation
+> status).
+
 **Review Date**: 2026-12-08  
 **Reviewer**: AI Assistant  
 **Scope**: All commits through `c69e137` (HEAD)
