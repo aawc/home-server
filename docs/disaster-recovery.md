@@ -24,8 +24,8 @@ this exact order:
 3. **Immich PostgreSQL database** — the source of truth for all metadata.
 4. **Immich library** (`library/`, `upload/`, `profile/`) — the actual photos.
 5. **Uptime Kuma data** (`/app/data`) — monitoring config/history.
-6. **Restic config** (`/etc/restic/b2.env`, `/etc/restic/password`) — to
-   resume backups.
+6. **Restic config** (`/etc/restic/b2.env`, containing `RESTIC_PASSWORD`)
+   — to resume backups. (There is no separate password file.)
 
 ---
 
@@ -41,19 +41,20 @@ docker compose -f compose/compose.yaml stop immich_server immich_machine_learnin
 
 # 2. Restore latest DB dump from restic (dumps are in IMMICH_DATA_DIR/backups)
 # Find the latest snapshot with a dump
-sudo -E restic snapshots --path "${IMMICH_DATA_DIR}/backups" --last 1
+sudo systemd-run --pipe --wait -p User=restic-backup -p EnvironmentFile=/etc/restic/b2.env restic snapshots --path "${IMMICH_DATA_DIR}/backups" --last 1
 # Restore the dump to a temp location
-sudo -E restic restore latest --target /tmp/restore --include "${IMMICH_DATA_DIR}/backups"
+sudo systemd-run --pipe --wait -p User=restic-backup -p EnvironmentFile=/etc/restic/b2.env restic restore latest --target /tmp/restore --include "${IMMICH_DATA_DIR}/backups"
 # Find the newest .sql.gz
 LATEST_DUMP=$(ls -t /tmp/restore${IMMICH_DATA_DIR}/backups/*.sql.gz | head -1)
 # Restore into Postgres (container must be running)
 docker compose -f compose/compose.yaml start immich_postgres
-gunzip -c "$LATEST_DUMP" | docker exec -i immich_postgres psql -U postgres -d immich
+# POSTGRES_USER / POSTGRES_DB from your .env (repo defaults: immich / immich)
+gunzip -c "$LATEST_DUMP" | docker exec -i immich_postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
 
 # 3. Restart Immich
 docker compose -f compose/compose.yaml start immich_server immich_machine_learning
 # Verify
-curl -f http://localhost:2283/api/server/ping
+curl -f http://<SERVER_LAN_IP>:2283/api/server/ping
 ```
 
 ---
@@ -88,7 +89,7 @@ curl -f http://localhost:2283/api/server/ping
    sudo mkdir -p /home/<USER>/immich-data/pihole/etc /home/<USER>/immich-data/pihole/dnsmasq
    sudo chown -R $USER:$USER /home/<USER>/immich-data
    # Restore Pi-hole config
-   sudo -E restic restore latest --target / --include "/home/<USER>/immich-data/pihole"
+   sudo systemd-run --pipe --wait -p User=restic-backup -p EnvironmentFile=/etc/restic/b2.env restic restore latest --target / --include "/home/<USER>/immich-data/pihole"
    ```
 
 4. **Restore Cloudflare Tunnel credentials**:
@@ -129,7 +130,7 @@ curl -f http://localhost:2283/api/server/ping
 9. **Restore Immich DB + library from restic**:
    ```bash
    # Restore everything to the data dir
-   sudo -E restic restore latest --target / --include "/home/<USER>/immich-data"
+   sudo systemd-run --pipe --wait -p User=restic-backup -p EnvironmentFile=/etc/restic/b2.env restic restore latest --target / --include "/home/<USER>/immich-data"
    # Start Postgres + Redis
    docker compose -f compose/compose.yaml up -d immich_postgres immich_redis
    # Wait for healthchecks, then restore DB dump (see Scenario 1)
@@ -146,7 +147,7 @@ curl -f http://localhost:2283/api/server/ping
     ```bash
     sudo useradd --system --home-dir /var/lib/restic --shell /usr/sbin/nologin restic-backup
     sudo mkdir -p /etc/restic
-    # Place offline-backed-up /etc/restic/b2.env and /etc/restic/password
+    # Place offline-backed-up /etc/restic/b2.env (600, contains RESTIC_PASSWORD)
     sudo chown restic-backup:restic-backup /etc/restic/*
     sudo chmod 600 /etc/restic/*
     ```
@@ -160,9 +161,12 @@ curl -f http://localhost:2283/api/server/ping
 
 13. **Install firewall rules** (persist across reboot):
     ```bash
-    # Create a systemd unit that runs scripts/firewall-pihole.sh --apply at boot
-    # See systemd/firewall-pihole.service.example (to be created)
-    sudo scripts/firewall-pihole.sh --apply
+    # Per SETUP-GUIDE 5.8: substitute <USER> in the unit path and set
+    # LAN_SUBNET via drop-in FIRST (script refuses --apply without it),
+    # test manually, then enable:
+    sed "s/<USER>/$USER/" systemd/firewall-pihole.service | sudo tee /etc/systemd/system/firewall-pihole.service >/dev/null
+    sudo systemctl edit firewall-pihole.service   # Environment=LAN_SUBNET=<LAN_SUBNET>
+    sudo systemctl daemon-reload && sudo systemctl enable --now firewall-pihole.service
     ```
 
 14. **Verify everything**:
@@ -180,7 +184,7 @@ curl -f http://localhost:2283/api/server/ping
 1. Immediately create a new B2 application key (restore-only or RW).
 2. Create a new B2 bucket with Object Lock.
 3. `restic init` to the new repo with a new password.
-4. Update `/etc/restic/b2.env` and `/etc/restic/password`.
+4. Update `/etc/restic/b2.env` (including `RESTIC_PASSWORD`).
 5. Run a full backup: `sudo systemctl start restic-immich.service`.
 6. Revoke the old B2 key.
 

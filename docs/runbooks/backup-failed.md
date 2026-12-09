@@ -21,11 +21,11 @@ sudo journalctl -u restic-immich.service -n 100
 
 | Error | Fix |
 |-------|-----|
-| Lock | `sudo -u restic-backup restic unlock` (then retry) |
-| Wrong password | Verify `/etc/restic/password` matches repo |
+| Lock | Wait for `--retry-lock` (service retries 3×5 min). Only if no backup is running (`systemctl status`): stop the service, then `sudo -u restic-backup restic unlock` — never unlock a live backup |
+| Wrong password | Verify `RESTIC_PASSWORD` in `/etc/restic/b2.env` matches the repo password (password manager) |
 | Network | `curl -I https://s3.<region>.backblazeb2.com` |
 | B2 key | Rotate key (see `docs/secret-rotation.md` section 2) |
-| Object Lock | Ensure backup-write key has Delete permission |
+| Object Lock | Locked buckets reject deletes by design — `forget --prune` needs a separate retention/admin key; never give the backup-write key delete rights on a locked bucket |
 
 ## Escalation
 

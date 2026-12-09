@@ -30,13 +30,13 @@ with a new password and retire the old one after the retention period.
 # 1. Create new B2 bucket with Object Lock
 # 2. Generate new password
 openssl rand -base64 32
-# 3. Initialize new repo
-export RESTIC_PASSWORD=<new-password>
-export RESTIC_REPOSITORY=s3:https://s3.<region>.backblazeb2.com/<new-bucket>
-restic init
-# 4. Run first backup
+# 3. Write the new password + repository into /etc/restic/b2.env
+#    (sudoedit, 600 - never export secrets in your shell history/argv)
+# 4. Initialize new repo (password read from the env file by systemd):
+sudo systemd-run --pipe --wait -p User=restic-backup -p EnvironmentFile=/etc/restic/b2.env restic init
+# 5. Run first backup
 sudo systemctl start restic-immich.service
-# 5. Update /etc/restic/password and /etc/restic/b2.env
+# 6. Update /etc/restic/b2.env (RESTIC_PASSWORD lives inside it)
 # 6. Keep old repo until its snapshots expire (12 months), then delete
 ```
 
@@ -56,8 +56,8 @@ restore-only (Read/List — for manual restores). Rotate independently.
 # 2. Update /etc/restic/b2.env:
 #    AWS_ACCESS_KEY_ID=<new-keyID>
 #    AWS_SECRET_ACCESS_KEY=<new-applicationKey>
-# 3. Test
-sudo -E restic snapshots
+# 3. Test (password from env file via systemd - never sudo -E)
+sudo systemd-run --pipe --wait -p User=restic-backup -p EnvironmentFile=/etc/restic/b2.env restic snapshots
 # 4. Delete old key in Backblaze dashboard
 ```
 

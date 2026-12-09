@@ -535,6 +535,17 @@ sudo chmod 600 /etc/restic/b2.env
 sudo chown root:root /etc/restic/b2.env
 ```
 
+> **Live-layout installs (M4):** if Immich/Pi-hole/Kuma run from the
+> live projects under `/home/<USER>/docker-compose/…` (not this repo's
+> layout), point `IMMICH_DATA_DIR` at the live Immich upload root and
+> edit the path list in `systemd/restic-immich.service` to match:
+> live `library/` once (it contains `upload/`, `profile/`, `backups/`),
+> live Pi-hole `etc-pihole/`, live Kuma `data/`, plus the rendered
+> `cloudflared-config.yml`. Fix the service's dump pre-check glob to
+> the real dump dir (`library/backups/*.sql.gz`). Verify with
+> `restic snapshots` + a one-file test restore before enabling timers
+> — a green timer over empty scaffold dirs is the failure mode to avoid.
+
 ### 5.3 Create Restic Service User
 ```bash
 sudo useradd --system --home-dir /var/lib/restic --shell /usr/sbin/nologin restic-backup
@@ -544,8 +555,8 @@ sudo chown restic-backup:restic-backup /var/lib/restic
 
 ### 5.4 Initialize Restic Repository (as the service user)
 ```bash
-sudo -u restic-backup RESTIC_PASSWORD=<your-RESTIC_PASSWORD> restic init
-# Enter the RESTIC_PASSWORD when prompted (same as in .env)
+# Password comes from /etc/restic/b2.env via systemd - never in argv/history:
+sudo systemd-run --pipe --wait -p User=restic-backup -p EnvironmentFile=/etc/restic/b2.env restic init
 ```
 
 **Why not `sudo -E`?** The `-E` flag preserves *all* environment variables
