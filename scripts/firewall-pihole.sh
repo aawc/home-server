@@ -1,59 +1,73 @@
 #!/usr/bin/env bash
-# Restrict Docker-published Pi-hole ports to the LAN subnet (Design 002 §4.4).
+# Restrict Docker-published ports to the LAN subnet (Design 002 §4.4,
+# SECURITY-REVIEW C2/M3).
 #
 # WHY: Docker-published ports bypass ufw on Ubuntu (Docker DNATs via its own
 # iptables/nftables chains). ufw rules alone do NOT protect a published port.
 # This script manages the DOCKER-USER chain, which Docker leaves for admin
 # rules and which is evaluated before Docker's DNAT. Defense in depth:
-#   1. compose binds Pi-hole ports to ${SERVER_LAN_IP} only (primary control)
-#   2. ufw allows 53 only from ${LAN_SUBNET} (host stack)
+#   1. compose binds published ports to ${SERVER_LAN_IP} only (primary control)
+#   2. ufw allows the ports only from ${LAN_SUBNET} (host stack)
 #   3. DOCKER-USER rules below (published-port path)
+#
+# Rules match on SOURCE SUBNET ONLY (no hardcoded interface name — the host
+# may be on Wi-Fi/ethernet with any interface name; SECURITY-REVIEW M3).
 #
 # Usage:
 #   scripts/firewall-pihole.sh                 # dry-run: print rules
 #   scripts/firewall-pihole.sh --apply         # install rules (root required)
+#   scripts/firewall-pihole.sh --remove        # remove rules (root required)
 #   LAN_SUBNET=192.168.1.0/24 scripts/firewall-pihole.sh --apply
 # Env: LAN_SUBNET (default 192.168.1.0/24 — override with your real subnet;
-#      never commit the real value to Git, pass it at runtime only).
+#      pass it at runtime, never commit the real value).
+# Persistence: rules are runtime-only. To survive reboot, install a systemd
+# unit that runs this script with --apply at boot (see docs/disaster-recovery.md).
 set -euo pipefail
 
 LAN_SUBNET="${LAN_SUBNET:-192.168.1.0/24}"
-APPLY=0
-[ "${1:-}" = "--apply" ] && APPLY=1
+MODE="${1:-dry-run}"
 
-RULES=(
-  # Allow LAN -> Pi-hole DNS (tcp+udp) and admin UI, then drop everything else
-  # destined to the published Pi-hole ports from non-LAN sources.
-  "-A DOCKER-USER -i eth0 -s ${LAN_SUBNET} -p udp --dport 53 -j ACCEPT"
-  "-A DOCKER-USER -i eth0 -s ${LAN_SUBNET} -p tcp --dport 53 -j ACCEPT"
-  "-A DOCKER-USER -i eth0 -s ${LAN_SUBNET} -p tcp --dport 80 -j ACCEPT"
-  "-A DOCKER-USER -i eth0 -s ${LAN_SUBNET} -p tcp --dport 443 -j ACCEPT"
-  "-A DOCKER-USER -i eth0 ! -s ${LAN_SUBNET} -p udp --dport 53 -j DROP"
-  "-A DOCKER-USER -i eth0 ! -s ${LAN_SUBNET} -p tcp --dport 53 -j DROP"
-  "-A DOCKER-USER -i eth0 ! -s ${LAN_SUBNET} -p tcp --dport 80 -j DROP"
-  "-A DOCKER-USER -i eth0 ! -s ${LAN_SUBNET} -p tcp --dport 443 -j DROP"
-)
+# Published ports to restrict: Pi-hole DNS/admin + Immich + Uptime Kuma (C2).
+PORTS=(53 80 443 2283 3001)
 
-echo "LAN_SUBNET=${LAN_SUBNET}  mode=$([ "$APPLY" = 1 ] && echo APPLY || echo DRY-RUN)"
-for r in "${RULES[@]}"; do echo "  iptables $r"; done
+build_rules() {
+  local port proto
+  for port in "${PORTS[@]}"; do
+    for proto in udp tcp; do
+      # DNS needs both; HTTP services are tcp-only — harmless to add both,
+      # but keep it precise: 53 gets udp+tcp, the rest tcp only.
+      if [ "$port" = 53 ] || [ "$proto" = tcp ]; then
+        echo "DOCKER-USER -s ${LAN_SUBNET} -p ${proto} --dport ${port} -j ACCEPT"
+        echo "DOCKER-USER ! -s ${LAN_SUBNET} -p ${proto} --dport ${port} -j DROP"
+      fi
+    done
+  done
+}
 
-if [ "$APPLY" = 0 ]; then
-  echo "(dry-run only — re-run with --apply as root to install)"
-  exit 0
-fi
+echo "LAN_SUBNET=${LAN_SUBNET}  mode=${MODE}"
+mapfile -t RULES < <(build_rules)
+for r in "${RULES[@]}"; do echo "  iptables ${r}"; done
 
-[ "$(id -u)" = 0 ] || { echo "ERROR: --apply requires root (sudo)." >&2; exit 1; }
+case "$MODE" in
+  dry-run)
+    echo "(dry-run only — re-run with --apply as root to install, --remove to undo)"
+    exit 0 ;;
+  --apply|--remove) ;;
+  *) echo "usage: $0 [--apply|--remove]" >&2; exit 2 ;;
+esac
+
+[ "$(id -u)" = 0 ] || { echo "ERROR: ${MODE} requires root (sudo)." >&2; exit 1; }
 command -v iptables >/dev/null || { echo "ERROR: iptables not found." >&2; exit 1; }
 
-# Ensure chain exists (Docker normally creates it; harmless if present).
 iptables -N DOCKER-USER 2>/dev/null || true
 for r in "${RULES[@]}"; do
-  # Idempotent: skip if an identical rule already exists.
-  if iptables -C $r 2>/dev/null; then
-    echo "exists: $r"
+  # Word-splitting of $r is intentional (each rule is a flat arg list);
+  # disable SC2086 for this line only.
+  # shellcheck disable=SC2086
+  if [ "$MODE" = "--apply" ]; then
+    if iptables -C $r 2>/dev/null; then echo "exists: $r"; else iptables $r && echo "added:  $r"; fi
   else
-    iptables $r && echo "added:  $r"
+    if iptables -C $r 2>/dev/null; then iptables -D $r && echo "removed: $r"; else echo "absent:  $r"; fi
   fi
 done
 echo "Done. Verify with: sudo iptables -L DOCKER-USER -n -v"
-echo "NOTE: rules are runtime-only; persist via your firewall unit if desired (see Design 002 §4.4)."

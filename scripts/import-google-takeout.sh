@@ -19,7 +19,7 @@
 set -euo pipefail
 
 # Configuration (override via environment variables)
-IMMICH_URL="${IMMICH_URL:-http://localhost:2283}"
+IMMICH_URL="${IMMICH_URL:-https://photos.yourdomain.com}"  # prefer HTTPS; localhost HTTP only for local testing
 IMMICH_API_KEY="${IMMICH_API_KEY:-CHANGEME_IMMICH_API_KEY}"
 TAKEOUT_DIR="${TAKEOUT_DIR:-$HOME/takeout-extracted}"
 IMMICH_GO_BIN="${IMMICH_GO_BIN:-immich-go}"
@@ -54,6 +54,9 @@ log_info "Starting Google Takeout import to Immich"
 log_info "Immich URL: $IMMICH_URL"
 log_info "Takeout directory: $TAKEOUT_DIR"
 
+# SECURITY (SECURITY-REVIEW M7): --api-key is visible in `ps` while running.
+# Run on a trusted host, prefer a short-lived API key, revoke it afterwards.
+# Pin immich-go: download a release binary, verify its SHA256, set IMMICH_GO_BIN.
 # Import using immich-go
 # This merges .json sidecar metadata (EXIF, GPS, albums), deduplicates across accounts
 "$IMMICH_GO_BIN" upload from-google-photos \

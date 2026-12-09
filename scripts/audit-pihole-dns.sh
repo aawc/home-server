@@ -6,7 +6,12 @@
 # Usage: scripts/audit-pihole-dns.sh [SERVER_LAN_IP]
 set -uo pipefail
 
-SERVER_LAN_IP="${1:-$(hostname -I 2>/dev/null | awk '{print $1}')}"
+if [ $# -ge 1 ]; then
+  SERVER_LAN_IP="$1"
+else
+  SERVER_LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
+  echo "WARNING: no target argument given; guessed ${SERVER_LAN_IP} from hostname -I (may be a Docker/Tailscale address). Prefer: $0 <SERVER_LAN_IP>" >&2
+fi
 echo "== Pi-hole / LAN DNS audit (Design 002) =="
 echo "Host: $(hostname)  Target: ${SERVER_LAN_IP}"
 echo
