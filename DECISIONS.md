@@ -307,3 +307,17 @@ All significant architectural, tooling, security, and operational decisions for 
   from setup; emergency rollback procedure documented but not drilled).
   Devices with their own encrypted-DNS VPNs (e.g. phone filtering apps)
   still bypass LAN DNS by design.
+
+---
+
+## 2026-12-08T23:59:00-08:00 — Host DNS Pi-hole-First Applied Live
+
+- **Context**: Previous entry (host DNS Pi-hole-first) was repo-side
+  only; live application needed operator sudo.
+- **Decision**: Operator applied DNS=<SERVER_LAN_IP> 1.1.1.1 in
+  /etc/systemd/resolved.conf.d/pihole.conf and restarted
+  systemd-resolved on 2026-12-09.
+- **Consequences**: Verified live: host nslookup now shows
+  Server: <SERVER_LAN_IP>, doubleclick.net blocked (0.0.0.0/::),
+  example.com resolves. Host filtering now matches LAN devices;
+  public fallback retained for Pi-hole outages.
