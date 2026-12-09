@@ -592,27 +592,25 @@ sudo chmod 600 /etc/default/smartctl-check
    `Uptime Kuma Remote` → Save (this goes through Cloudflare Access).
 
 ### 5.8 Install Firewall Persistence (DOCKER-USER Rules)
-```bash
-sudo cp ~/home-server/systemd/firewall-pihole.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now firewall-pihole.service
-# Test once manually:
-sudo ~/home-server/scripts/firewall-pihole.sh --apply
-```
 
-**Important**: The service uses `/home/serveradmin/home-server/scripts/...`.
-If your user is not `serveradmin`, edit the service file or create a drop-in:
+Order matters (M3): set the script path **and** your real LAN subnet
+*before* enabling the unit — a wrong subnet DROP would take LAN
+DNS/services down, and the script now refuses `--apply` without
+`LAN_SUBNET` set.
+
 ```bash
+# 1. Install unit with your username substituted:
+sed "s/<USER>/$USER/" ~/home-server/systemd/firewall-pihole.service | sudo tee /etc/systemd/system/firewall-pihole.service >/dev/null
+# 2. Set your LAN subnet via drop-in:
 sudo systemctl edit firewall-pihole.service
-# Add:
-# [Service]
-# ExecStart=/home/<YOUR_USER>/home-server/scripts/firewall-pihole.sh --apply
-```
-
-**Verify the rules work**:
-```bash
-sudo ~/home-server/scripts/firewall-pihole.sh --apply
+#    [Service]
+#    Environment=LAN_SUBNET=<LAN_SUBNET>   # e.g. 192.168.1.0/24 - your real CIDR
+sudo systemctl daemon-reload
+# 3. Test manually first, then verify from a LAN client (DNS + UIs load):
+sudo LAN_SUBNET=<LAN_SUBNET> ~/home-server/scripts/firewall-pihole.sh --apply
 sudo iptables -L DOCKER-USER -n -v
+# 4. Only then enable persistence:
+sudo systemctl enable --now firewall-pihole.service
 ```
 
 ---

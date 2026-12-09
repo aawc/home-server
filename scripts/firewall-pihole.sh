@@ -18,14 +18,21 @@
 #   scripts/firewall-pihole.sh --apply         # install rules (root required)
 #   scripts/firewall-pihole.sh --remove        # remove rules (root required)
 #   LAN_SUBNET=192.168.1.0/24 scripts/firewall-pihole.sh --apply
-# Env: LAN_SUBNET (default 192.168.1.0/24 — override with your real subnet;
-#      pass it at runtime, never commit the real value).
+# Env: LAN_SUBNET (REQUIRED for --apply/--remove, no default — a guessed
+#      subnet can DROP the real LAN; pass it at runtime via env/drop-in,
+#      never commit the real value). Dry-run uses a <LAN_SUBNET> placeholder.
 # Persistence: rules are runtime-only. To survive reboot, install a systemd
 # unit that runs this script with --apply at boot (see docs/disaster-recovery.md).
 set -euo pipefail
 
-LAN_SUBNET="${LAN_SUBNET:-192.168.1.0/24}"
 MODE="${1:-dry-run}"
+if [ "$MODE" = "--apply" ] || [ "$MODE" = "--remove" ]; then
+  : "${LAN_SUBNET:?ERROR: set LAN_SUBNET to your LAN CIDR first - refusing to ${MODE} with a guessed subnet}"
+fi
+LAN_SUBNET="${LAN_SUBNET:-<LAN_SUBNET>}"
+if [ "$LAN_SUBNET" != "<LAN_SUBNET>" ] && ! printf '%s' "$LAN_SUBNET" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+$'; then
+  echo "ERROR: LAN_SUBNET='$LAN_SUBNET' is not CIDR notation (a.b.c.d/prefix)" >&2; exit 1
+fi
 
 # Published ports to restrict: Pi-hole DNS/admin + Immich + Uptime Kuma (C2).
 PORTS=(53 80 443 2283 3001)

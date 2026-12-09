@@ -1,9 +1,10 @@
 # Firewall Pi-hole Persistence Service
 # =============================================================================
 # Re-applies DOCKER-USER rules at boot (rules are runtime-only).
-# Install: sudo cp systemd/firewall-pihole.service /etc/systemd/system/
-#          sudo systemctl enable --now firewall-pihole.service
-# Requires: scripts/firewall-pihole.sh at the absolute path below.
+# Install (see SETUP-GUIDE 5.8 - path and subnet FIRST, then enable):
+#   sed "s/<USER>/$USER/" systemd/firewall-pihole.service | sudo tee /etc/systemd/system/firewall-pihole.service
+#   sudo systemctl edit firewall-pihole.service   # set LAN_SUBNET (below)
+#   sudo systemctl daemon-reload && sudo systemctl enable --now firewall-pihole.service
 # =============================================================================
 
 [Unit]
@@ -14,11 +15,16 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-# Use absolute path — systemd does not expand ~ or $HOME
-ExecStart=/home/serveradmin/home-server/scripts/firewall-pihole.sh --apply
-# LAN_SUBNET must be set in the environment or the script's default
-# (override via Environment= or a drop-in)
-Environment=LAN_SUBNET=192.168.1.0/24
+# Use absolute path — systemd does not expand ~ or $HOME.
+# Replace <USER> at install time (sed command above).
+ExecStart=/home/<USER>/home-server/scripts/firewall-pihole.sh --apply
+# LAN_SUBNET is REQUIRED and has no default: set it via drop-in before
+# enabling, e.g.:
+#   sudo systemctl edit firewall-pihole.service
+#   [Service]
+#   Environment=LAN_SUBNET=<LAN_SUBNET>
+# The script refuses --apply without it (a guessed subnet can DROP the
+# real LAN and take DNS/services down - SECURITY-REVIEW-2026-12-09 M3).
 RemainAfterExit=yes
 
 [Install]
