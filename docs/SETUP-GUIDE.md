@@ -145,9 +145,23 @@ from taking down containers.
 
 ### 0.8 Harden SSH & Host Firewall (Before Docker)
 ```bash
-# 1. SSH: disable password auth, use keys only
-sudo sed -i 's/^#\?PasswordAuthentication .*/PasswordAuthentication no/' /etc/ssh/sshd_config
-sudo sed -i 's/^#\?PubkeyAuthentication .*/PubkeyAuthentication yes/' /etc/ssh/sshd_config
+# 1. SSH server: install if missing (fresh Ubuntu Server may ship only the
+#    client — symptom: "can't read /etc/ssh/sshd_config" / "Unit ssh.service
+#    not found"). Skip this whole step if you only use the local console.
+sudo apt install -y openssh-server
+
+# 2. SSH: disable password auth, use keys only.
+#    WARNING: set up key-based login FIRST (ssh-copy-id from your client,
+#    test in a NEW terminal) and keep your current session open — disabling
+#    password auth before keys work will lock you out.
+#    Use a drop-in (Ubuntu 24.04 pattern); 00- sorts first and sshd uses
+#    the first obtained value, so this wins over cloud-init defaults.
+sudo tee /etc/ssh/sshd_config.d/00-hardening.conf > /dev/null <<'EOF'
+PasswordAuthentication no
+PubkeyAuthentication yes
+EOF
+sudo sshd -t   # validate config — must print nothing
+sudo sshd -T | grep -iE 'passwordauthentication|pubkeyauthentication'  # verify effective values
 sudo systemctl reload ssh
 
 # 2. UFW: default deny, allow SSH + LAN services
