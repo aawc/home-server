@@ -27,7 +27,8 @@ All AI assistants and contributors should read [`AGENTS.md`](./AGENTS.md) before
 ├── scripts/                         # Audit / verify / firewall / import helpers
 └── docs/
     ├── design/                      # Architecture & feature design documents
-    └── REVIEW.md                    # Repository review (2026-12-08)
+    ├── REVIEW.md                    # Repository review (2026-12-08)
+    └── SECURITY-REVIEW.md           # Cybersecurity review (2026-12-08)
 ```
 
 ## Design Documents
