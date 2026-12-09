@@ -1171,8 +1171,9 @@ reconciled.** Everything else is fixable in the order given in the roadmap.
   root-owned dump `chmod` (H2), `ufw`/`DOCKER-USER` install + verification
   (M3/L6), B2 Object Lock + key scopes (C2), Cloudflare WAF/Access export
   (L7), Google-router DNS cutover/verification (Design 002 Phase 2/3 —
-  still pending per `002…:11-13`; host-side Pi-hole is live but
-  router-level cutover was not verified in this review).
+  cutover completed by operator 2026-12-09 and verified same day:
+  dig via router returns 0.0.0.0 for doubleclick.net, 95/100 recent
+  Pi-hole queries originate from the router IP; IPv6 leak check pending).
 
 ---
 

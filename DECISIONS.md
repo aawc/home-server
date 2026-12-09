@@ -271,3 +271,22 @@ All significant architectural, tooling, security, and operational decisions for 
   a dead Pi-hole container adds seconds of delay per lookup until it
   restarts (restart: unless-stopped bounds this). LAN-wide filtering
   still depends on the Design 002 router DNS cutover.
+
+---
+
+## 2026-12-08T23:45:00-08:00 — Google Router DNS Cutover Completed (Design 002 Phase 2)
+
+- **Context**: Design 002 Phase 2 required pointing the Google router's
+  Custom DNS at the Pi-hole server so all LAN devices get filtering.
+  Operator completed the cutover in the Google Home app on 2026-12-09.
+- **Decision**: Accept cutover as done. Verified same day from the
+  server: dig @<ROUTER_IP> doubleclick.net returns 0.0.0.0 (blocked by
+  Pi-hole), example.com/google.com resolve normally, and 95/100 recent
+  Pi-hole queries originate from <ROUTER_IP> (expected: Google router
+  forwards all LAN DNS to Pi-hole, so per-client IPs are not visible).
+- **Consequences**: All LAN devices using the router for DNS now get
+  Pi-hole filtering, including resolution of the pihole.<DOMAIN> local
+  record. Remaining Design 002 work: IPv6 DNS-leak verification
+  (Phase 3) and rollback drill (Phase 4). Note the server host itself
+  still bypasses Pi-hole until the resolved drop-in change from the
+  previous entry is applied with sudo.

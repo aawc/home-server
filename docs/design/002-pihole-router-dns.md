@@ -1,15 +1,15 @@
 # Design Document 002: Pi-hole as Primary LAN DNS Resolver for Google Router
 
-- **Status**: Approved with expert-review corrections — repo-side implementation complete; physical cutover (Phase 0/2/3) pending
+- **Status**: Approved with expert-review corrections — repo-side implementation complete; router cutover done 2026-12-09 (Phase 2), verification in progress (Phase 3)
 - **Date**: 2026-12-08 (expert review + live read-only audit 2026-12-08)
 - **Depends On**: [`001-immich-remote-access-and-backup.md`](./001-immich-remote-access-and-backup.md) (Phase 0 wired Ethernet prerequisite)
 
 ### Implementation Progress
-- [ ] Phase 0 (physical): Switch host to wired Ethernet + static DHCP reservation on Google router — **pending, cannot be done from repo**
-- [x] Phase 1 (repo-side audit, 2026-12-08): Read-only live audit completed — see "Expert Review Findings" below. Live Pi-hole is **v6.6.1** (`:latest`), DHCP off, conditional forwarding off, plain-DNS upstreams, DNSSEC off
+- [x] Phase 0 (physical): Switch host to wired Ethernet + static DHCP reservation on Google router — **done** (host on wired `eno0`; reservation in place — LAN-IP binds depend on it)
+- [x] Phase 1 (repo-side audit, 2026-12-08): Read-only live audit completed — see "Expert Review Findings" below. Live Pi-hole is **v6.6.1** (`:latest`), DHCP off, conditional forwarding off, plain-DNS upstreams (Quad9 + Cloudflare since 2026-12-09), DNSSEC on since 2026-12-09 hardening
 - [x] Repo-side hardening: `compose/compose.yaml` Pi-hole service corrected to v6 (LAN-IP-bound ports, no `67`/`123`, DHCP explicitly off); `scripts/audit-pihole-dns.sh`, `scripts/verify-lan-dns.sh`, `scripts/firewall-pihole.sh`, `systemd/resolved-pihole.conf.example` added
-- [ ] Phase 2 (physical): Configure Google router Custom DNS to point to `<SERVER_LAN_IP>` — **pending**
-- [ ] Phase 3 (physical): Verify ad/tracker blocking, IPv6 behavior, and no DNS forwarding loops — **pending** (run `scripts/verify-lan-dns.sh` from a LAN client)
+- [x] Phase 2 (physical): Configure Google router Custom DNS to point to `<SERVER_LAN_IP>` — **done 2026-12-09 by operator**
+- [ ] Phase 3 (physical): Verify ad/tracker blocking, IPv6 behavior, and no DNS forwarding loops — **partially verified 2026-12-09**: `dig @<ROUTER_IP> doubleclick.net` returns `0.0.0.0` (blocked), normal domains resolve, and 95/100 recent Pi-hole queries originate from `<ROUTER_IP>` (router forwarding live). IPv6 DNS-leak check still pending (run `scripts/verify-lan-dns.sh` from a LAN client)
 - [ ] Phase 4 (physical): Create Uptime Kuma DNS monitor **before** cutover, test emergency DNS rollback — **pending**
 
 ---
