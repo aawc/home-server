@@ -42,6 +42,7 @@ jobs:
             mkdir -p gh-pages
             cd gh-pages
             git init -b gh-pages
+            git symbolic-ref HEAD refs/heads/gh-pages
             git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
             cd ..
           fi
@@ -65,5 +66,5 @@ jobs:
             exit 0
           fi
           git commit -m "chore(pages): sync site from main ${GITHUB_SHA}"
-          git push origin gh-pages
+          git push origin HEAD:gh-pages
           echo "gh-pages updated from main ${GITHUB_SHA}"
