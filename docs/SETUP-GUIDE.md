@@ -557,7 +557,7 @@ sudo chown restic-backup:restic-backup /var/lib/restic
 ### 5.4 Initialize Restic Repository (as the service user)
 ```bash
 # Password comes from /etc/restic/b2.env via systemd - never in argv/history:
-sudo systemd-run --pipe --wait -p User=restic-backup -p EnvironmentFile=/etc/restic/b2.env restic init
+sudo systemd-run --pipe --wait -p User=restic-backup -p EnvironmentFile=/etc/restic/b2.env restic init --repository-version 2
 ```
 
 **Why not `sudo -E`?** The `-E` flag preserves *all* environment variables
