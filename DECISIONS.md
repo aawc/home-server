@@ -180,3 +180,24 @@ All significant architectural, tooling, security, and operational decisions for 
 - **Consequences**: Rendered config can never be committed accidentally;
   fresh clones copy/render from the template; live container path/content
   unchanged (no recreate needed).
+
+---
+
+## 2026-12-08T22:38:22-08:00 — Daily Automatic Updates for Immich + Uptime Kuma
+
+- **Context**: Live Immich (`*:v3`) and Uptime Kuma (`:2`) run from separate
+  compose projects under the live deployment directory, not the repo
+  compose. Manual monthly updates were easy to forget; Watchtower would
+  need a persistent Docker-socket container.
+- **Decision**: Daily systemd timer (04:00 ±30 min, persistent) running
+  `scripts/docker-autoupdate.sh`, which discovers each target's live
+  compose project from container labels, pulls only immich-server,
+  immich-machine-learning, and uptime-kuma, and recreates them with
+  `--no-deps`. Floating major tags bound auto-updates to the current
+  major version. Postgres/Redis, Pi-hole, and cloudflared are excluded.
+  Old images are retained for rollback (no prune in the script).
+- **Consequences**: Immich/Kuma patch updates land unattended within
+  ~24h of release; major-version jumps stay manual. Immich DB migrations
+  on update are forward-only, so completing restic backups (Phase 5)
+  promptly remains important. Logs via `journalctl -u docker-autoupdate`;
+  disable with `systemctl disable --now docker-autoupdate.timer`.

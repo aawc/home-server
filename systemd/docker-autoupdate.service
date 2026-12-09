@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Docker auto-update (Immich + Uptime Kuma)
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/docker-autoupdate.sh
+# Image pulls can take a few minutes on slow links
+TimeoutStartSec=30min

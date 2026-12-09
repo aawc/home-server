@@ -626,12 +626,24 @@ sudo iptables -L DOCKER-USER -n -v
 | Task | Frequency | How |
 |------|-----------|-----|
 | **OS updates** | Weekly | `sudo apt update && sudo apt upgrade -y` (reboot if kernel) |
-| **Docker image updates** | Monthly | Dependabot opens PRs → review → merge → `docker compose pull && docker compose up -d` |
+| **Immich/Kuma updates** | Daily automatic (04:00) | `docker-autoupdate.timer` pulls + recreates immich-server/machine-learning/uptime-kuma only; logs: `journalctl -u docker-autoupdate` |
+| **Other Docker images** | Monthly | Dependabot opens PRs → review → merge → `docker compose pull && docker compose up -d` (Pi-hole, cloudflared, Postgres are never auto-updated) |
 | **Backup verification** | Monthly | Automatic (`restic-check-monthly.timer` runs `restic check --read-data`) |
 | **Secret rotation** | Annually | Follow `docs/secret-rotation.md` |
 | **Disk health** | Continuous | Uptime Kuma alerts on SMART failure |
 | **Tunnel health** | Continuous | Uptime Kuma alerts on HTTP/DNS failure |
 | **Docker cleanup** | Monthly | `docker image prune -a --filter "until=168h"` |
+
+### Automatic Daily Updates (Immich + Uptime Kuma)
+One-time install (needs sudo), then Immich and Uptime Kuma update
+themselves daily at 04:00 — within their current major version tags
+(`:v3` / `:2`) only. See `docs/runbooks/docker-autoupdate.md`:
+```bash
+sudo cp scripts/docker-autoupdate.sh /usr/local/bin/docker-autoupdate.sh
+sudo chmod +x /usr/local/bin/docker-autoupdate.sh
+sudo cp systemd/docker-autoupdate.service systemd/docker-autoupdate.timer /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now docker-autoupdate.timer
+```
 
 ### Upgrading Components
 See `docs/upgrade-procedure.md` for step-by-step Immich, Pi-hole, cloudflared,
