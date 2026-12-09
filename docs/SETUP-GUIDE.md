@@ -251,22 +251,43 @@ without opening any router ports.
    nameservers to the two Cloudflare provides.
 4. Wait for DNS propagation (can take a few minutes to 24 hours).
 
-### 2.2 Create the Tunnel
-1. In Cloudflare dashboard: **Zero Trust** → **Networks** → **Tunnels** →
-   **Create a tunnel**.
-2. Choose **Cloudflared**, name it `immich-tunnel`.
-3. **Copy the Tunnel ID** (not the token — we use credentials-file mode).
-   Paste it into `.env` as `CLOUDFLARE_TUNNEL_ID`.
-4. Download `credentials.json` → place at `compose/tunnel-credentials.json`
-   (this file is gitignored, never committed).
-5. In the tunnel config: **Public Hostnames** tab, add two entries:
+### 2.2 Create the Tunnel (Locally-Managed, Credentials-File Mode)
 
-   | Subdomain | Domain | Service | URL |
-   |-----------|--------|---------|-----|
-   | `photos` | `yourdomain.com` | HTTP | `http://immich_server:2283` |
-   | `status` | `yourdomain.com` | HTTP | `http://uptime-kuma:3001` |
+> **Why locally?** Dashboard-created tunnels use a *token* and are managed
+> remotely — there is no `credentials.json` to download for them. This repo
+> uses credentials-file mode (GitOps: ingress lives in
+> `compose/cloudflared-config.yml`), where `cloudflared tunnel create`
+> generates the JSON locally. If you already created a dashboard tunnel
+> named `immich-tunnel`, delete it first (Zero Trust → Networks → Tunnels
+> → ⋯ → Delete) to avoid name confusion.
 
-6. Save. **Do not** add a Cloudflare Access policy for `photos.yourdomain.com`
+1. Log in (opens your browser — pick your account + domain; creates
+   `~/.cloudflared/cert.pem`):
+   ```bash
+   mkdir -p ~/.cloudflared
+   docker run --rm -it -v "$HOME/.cloudflared:/home/nonroot/.cloudflared" \
+     cloudflare/cloudflared tunnel login
+   ```
+2. Create the tunnel (prints the Tunnel ID and writes
+   `~/.cloudflared/<TUNNEL_ID>.json` — **this file is your credentials.json**):
+   ```bash
+   docker run --rm -it -v "$HOME/.cloudflared:/home/nonroot/.cloudflared" \
+     cloudflare/cloudflared tunnel create immich-tunnel
+   ```
+3. Install it where compose expects it (gitignored, never committed) and
+   record the Tunnel ID in `.env` as `CLOUDFLARE_TUNNEL_ID`:
+   ```bash
+   cp ~/.cloudflared/<TUNNEL_ID>.json ~/home-server/compose/tunnel-credentials.json
+   ```
+4. Ingress is defined in `compose/cloudflared-config.yml` (rendered in
+   §2.3) — no dashboard Public Hostnames needed for locally-managed tunnels:
+
+   | Hostname | Service |
+   |----------|---------|
+   | `photos.yourdomain.com` | `http://immich_server:2283` |
+   | `status.yourdomain.com` | `http://uptime-kuma:3001` |
+
+5. **Do not** add a Cloudflare Access policy for `photos.yourdomain.com`
    (breaks Immich mobile background sync). **Do** add one for
    `status.yourdomain.com`:
    - Zero Trust → Access → Applications → **Add an application** → **Self-hosted**
