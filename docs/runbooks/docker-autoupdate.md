@@ -19,17 +19,36 @@ prune manually with the monthly `docker image prune` in the guide).
 > cannot be downgraded in place. Patch/minor updates within a major
 > version are routinely safe, but complete the restic backup setup
 > (guide Phase 5) promptly so a bad update is recoverable.
+>
+> **Gate (SECURITY-REVIEW-2026-12-09 C2/H4)**: do not enable the timer
+> until (a) restic Phase 5 is installed against the live paths with one
+> backup + one restore test verified, and (b) B2 Object Lock is enabled
+> — unless you explicitly accept unrecoverable-update risk. The script
+> itself fails loudly (non-zero + optional dead-man ping) and verifies
+> container health after recreating, but it cannot undo a migration.
 
 ## Install (once, needs sudo)
 
 ```bash
 sudo cp scripts/docker-autoupdate.sh /usr/local/bin/docker-autoupdate.sh
 sudo chmod +x /usr/local/bin/docker-autoupdate.sh
-sudo cp systemd/docker-autoupdate.service systemd/docker-autoupdate.timer /etc/systemd/system/
+# Service runs as your user (docker group), not root - substitute it in:
+sed "s/<USER>/$USER/" systemd/docker-autoupdate.service | sudo tee /etc/systemd/system/docker-autoupdate.service >/dev/null
+sudo cp systemd/docker-autoupdate.timer /etc/systemd/system/
+# Optional dead-man ping (healthchecks.io or similar):
+# sudo install -o "$USER" -m 600 /dev/null /etc/docker-autoupdate.env
+#   then set HEALTHCHECKS_URL=https://hc-ping.com/<token> in it
 sudo systemctl daemon-reload
 sudo systemctl enable --now docker-autoupdate.timer
 systemctl list-timers docker-autoupdate.timer   # confirm next run ~04:00
 ```
+
+The installed script is a root-owned copy — after updating it in git,
+re-copy it and compare `sha256sum` of repo vs installed copy to detect
+drift. The script validates compose labels against an allowlist
+(project dirs ending `/docker-compose/immich-app|uptime-kuma`, known
+service names), refuses partial updates, waits on a lock instead of
+silently skipping, and health-checks every target after recreating.
 
 ## Logs / manual run
 

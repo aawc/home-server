@@ -650,11 +650,14 @@ sudo iptables -L DOCKER-USER -n -v
 ### Automatic Daily Updates (Immich + Uptime Kuma)
 One-time install (needs sudo), then Immich and Uptime Kuma update
 themselves daily at 04:00 — within their current major version tags
-(`:v3` / `:2`) only. See `docs/runbooks/docker-autoupdate.md`:
+(`:v3` / `:2`) only. **Gate:** enable the timer only after the restic
+backup in Phase 5 is verified working (an Immich update's DB migration
+cannot be undone). See `docs/runbooks/docker-autoupdate.md`:
 ```bash
 sudo cp scripts/docker-autoupdate.sh /usr/local/bin/docker-autoupdate.sh
 sudo chmod +x /usr/local/bin/docker-autoupdate.sh
-sudo cp systemd/docker-autoupdate.service systemd/docker-autoupdate.timer /etc/systemd/system/
+sed "s/<USER>/$USER/" systemd/docker-autoupdate.service | sudo tee /etc/systemd/system/docker-autoupdate.service >/dev/null
+sudo cp systemd/docker-autoupdate.timer /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now docker-autoupdate.timer
 ```
 
