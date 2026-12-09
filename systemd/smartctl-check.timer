@@ -9,7 +9,7 @@ Description=Daily SMART disk health check
 Requires=smartctl-check.service
 
 [Timer]
-OnCalendar=daily
+OnCalendar=*-*-* 03:00:00
 Persistent=true
 RandomizedDelaySec=30m
 AccuracySec=1h

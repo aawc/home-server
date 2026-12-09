@@ -8,7 +8,7 @@ Description=Daily Restic backup for Immich
 Requires=restic-immich.service
 
 [Timer]
-OnCalendar=daily
+OnCalendar=*-*-* 02:30:00
 Persistent=true
 RandomizedDelaySec=30m
 AccuracySec=1h
