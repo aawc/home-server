@@ -1,0 +1,31 @@
+# systemd-resolved drop-in template — host DNS independent of Pi-hole
+# =============================================================================
+# Install as: /etc/systemd/resolved.conf.d/10-upstream.conf (root:root, 644)
+# Then:       sudo systemctl restart systemd-resolved
+#
+# PURPOSE (Design 002 §4.4): the HOST must keep resolving even when the Pi-hole
+# container is down, so apt / docker pull / cloudflared keep working during a
+# Pi-hole outage. Host upstreams therefore point at public resolvers directly,
+# NEVER solely at Pi-hole. LAN clients get Pi-hole via the router; the host
+# itself does not need Pi-hole.
+#
+# NOTES:
+# - Do NOT hand-edit /etc/resolv.conf (it is resolved-managed; see its header).
+# - The stub listener (127.0.0.53:53) coexists with Pi-hole bound to the LAN IP
+#   on port 53 — different addresses, no conflict. Leave DNSStubListener=yes
+#   (default) unless you have a specific reason to change it.
+# - Live audit (2026-12-08): this host already runs resolved in uplink mode
+#   with independent upstreams; this drop-in documents/pins that posture.
+# =============================================================================
+
+[Resolve]
+# Independent public upstreams (fallback if Pi-hole is down). Prefer a
+# DNSSEC-capable, privacy-respecting pair; plain UDP/53 is the interim norm.
+DNS=1.1.1.1 9.9.9.9
+# Opportunistic DNSSEC validation (allow-unsigned = validate when available,
+# don't hard-fail on unsigned zones). Use "yes" only after testing.
+DNSSEC=allow-unsigned
+# Do not let a single-link DHCP DNS override break host resolution silently;
+# keep DHCP-provided DNS as fallback only if your network requires it.
+# (Uncomment to ignore DHCP DNS entirely on all links:)
+#Domains=~.
