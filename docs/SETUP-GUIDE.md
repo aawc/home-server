@@ -338,7 +338,10 @@ without opening any router ports.
    - Application name: e.g. `Uptime Kuma Status` (required in current UI)
    - Application domain: subdomain `status`, domain `<DOMAIN>`
      (two fields in current UI, one hostname field in older UI)
-   - Next → Add a policy: name e.g. `Allow my email`, action **Allow**,
+   - Click **Continue** at the bottom of that form — the policy form is
+     on the *next* screen, not the application-details screen (if
+     Continue is disabled, the Application name field is empty). Then
+     Add a policy: name e.g. `Allow my email`, action **Allow**,
      Include rule: selector **Emails**, value = your email address.
      Login uses One-time PIN (email OTP) when that login method is
      enabled (Zero Trust → Settings → Authentication → Login methods →
