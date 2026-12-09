@@ -64,6 +64,16 @@ All significant architectural, tooling, security, and operational decisions for 
   2. Codify PII/device sanitization rules, detailed multi-line commit messages, and `rg` (ripgrep) preference in `AGENTS.md`.
 - **Consequences**: Any LLM opening the repository has the exact current state and conventions without needing prior chat history.
 
+---
+
+## 2026-12-08T17:37:00-08:00 — Design Doc 002: Pi-hole as Primary LAN DNS for Google Router
+
+- **Context**: `README.md` referenced `002-pihole-router-dns.md` as planned work. Needed a complete design covering Google Wifi / Nest Wifi DNS behavior, single-point-of-failure risks, firewall/DNS loop hazards, and rollback.
+- **Decision**:
+  1. Keep DHCP on the Google router and configure its Custom DNS to point to `<SERVER_LAN_IP>:53` (accepting that Pi-hole logs will show queries originating from `<ROUTER_IP>` rather than per-client IPs, avoiding fragile DHCP workarounds).
+  2. Require wired Ethernet + static DHCP reservation as a hard prerequisite, keep Pi-hole Conditional Forwarding disabled (no DNS loops), restrict `ufw` port `53` to `<LAN_SUBNET>`, and omit public secondary DNS (which leaks ads) in favor of a documented 30-second Google Home app rollback.
+- **Consequences**: Protects all non-VPN LAN devices (TVs, IoT, laptops) with minimal operational complexity and clear recovery steps.
+
 
 ---
 
