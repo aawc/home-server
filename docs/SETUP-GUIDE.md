@@ -447,6 +447,12 @@ done
 - Pi-hole: `https://<SERVER_LAN_IP>/admin` → login with `FTLCONF_webserver_api_password`
   - **Note**: Port 80 (HTTP) is intentionally not published for security.
     Use HTTPS (`443`). The cert is self-signed — accept the browser warning.
+  - **Optional friendly LAN name**: add a Pi-hole Local DNS record
+    (`dns.hosts`: `<SERVER_LAN_IP> pihole.<DOMAIN>`, via Settings → Local DNS
+    or `PATCH /api/config/dns/hosts`) so LAN devices using Pi-hole for DNS
+    can use `https://pihole.<DOMAIN>/admin`. LAN-only by design: it does
+    not resolve via public DNS and is NOT routed through the tunnel —
+    never expose the Pi-hole UI remotely without Cloudflare Access.
 - Uptime Kuma: `http://<SERVER_LAN_IP>:3001` → create admin account
 
 ### 3.6 Test Remote Access (from phone on cellular, Wi-Fi off)
