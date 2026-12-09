@@ -9,7 +9,7 @@
 - [x] Phase 1 (repo-side audit, 2026-12-08): Read-only live audit completed — see "Expert Review Findings" below. Live Pi-hole is **v6.6.1** (`:latest`), DHCP off, conditional forwarding off, plain-DNS upstreams (Quad9 + Cloudflare since 2026-12-09), DNSSEC on since 2026-12-09 hardening
 - [x] Repo-side hardening: `compose/compose.yaml` Pi-hole service corrected to v6 (LAN-IP-bound ports, no `67`/`123`, DHCP explicitly off); `scripts/audit-pihole-dns.sh`, `scripts/verify-lan-dns.sh`, `scripts/firewall-pihole.sh`, `systemd/resolved-pihole.conf.example` added
 - [x] Phase 2 (physical): Configure Google router Custom DNS to point to `<SERVER_LAN_IP>` — **done 2026-12-09 by operator**
-- [ ] Phase 3 (physical): Verify ad/tracker blocking, IPv6 behavior, and no DNS forwarding loops — **partially verified 2026-12-09**: `dig @<ROUTER_IP> doubleclick.net` returns `0.0.0.0` (blocked), normal domains resolve, and 95/100 recent Pi-hole queries originate from `<ROUTER_IP>` (router forwarding live). IPv6 DNS-leak check still pending (run `scripts/verify-lan-dns.sh` from a LAN client)
+- [x] Phase 3 (physical): Verify ad/tracker blocking, IPv6 behavior, and no DNS forwarding loops — **verified 2026-12-09**: `dig @<ROUTER_IP> doubleclick.net` returns `0.0.0.0` (blocked), normal domains resolve, 95/100 recent Pi-hole queries originate from `<ROUTER_IP>`. IPv6: the RDNSS-advertised IPv6 DNS is the router itself (inside the home `/64`); queries to it return `0.0.0.0`/`::` for ad domains and real IPs for normal domains — no IPv6 DNS leak. No forwarding loops (conditional forwarding off)
 - [ ] Phase 4 (physical): Create Uptime Kuma DNS monitor **before** cutover, test emergency DNS rollback — **pending**
 
 ---

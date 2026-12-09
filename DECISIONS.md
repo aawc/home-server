@@ -290,3 +290,20 @@ All significant architectural, tooling, security, and operational decisions for 
   (Phase 3) and rollback drill (Phase 4). Note the server host itself
   still bypasses Pi-hole until the resolved drop-in change from the
   previous entry is applied with sudo.
+
+---
+
+## 2026-12-08T23:55:00-08:00 — IPv6 DNS Leak Check Passed (Design 002 Phase 3 Complete)
+
+- **Context**: Design 002 §4.3 warned IPv6 RDNSS/DHCPv6 could advertise
+  ISP DNS to LAN clients, bypassing Pi-hole for AAAA queries.
+- **Decision**: Accept Phase 3 as verified. The advertised IPv6 DNS
+  (2601:... in the home /64) is the Google router itself, not ISP DNS:
+  ad domains queried against it return 0.0.0.0 (A) / :: (AAAA), normal
+  domains resolve. The router forwards both IPv4 and IPv6 DNS to
+  Pi-hole, so no leak exists on this network.
+- **Consequences**: No router IPv6 DNS change needed. Remaining
+  Design 002 item is Phase 4 only (Kuma DNS monitor already exists
+  from setup; emergency rollback procedure documented but not drilled).
+  Devices with their own encrypted-DNS VPNs (e.g. phone filtering apps)
+  still bypass LAN DNS by design.
