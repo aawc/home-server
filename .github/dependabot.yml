@@ -1,0 +1,17 @@
+# Dependabot — keeps Docker image tags and GitHub Actions current.
+# Implements the update strategy recorded in DECISIONS.md (2026-12-08T12:20).
+# NOTE: digest-pinned images (compose/compose.yaml) need manual digest bumps;
+# Dependabot updates the tag portion and opens a PR for review — never
+# auto-merge major-version bumps for Immich/Postgres (see docs/upgrade-procedure.md).
+version: 2
+updates:
+  - package-ecosystem: "docker"
+    directory: "/compose"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5

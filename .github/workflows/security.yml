@@ -1,0 +1,40 @@
+name: security
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  compose-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate compose file renders with template env
+        run: |
+          sed -e 's/192.168.1.CHANGEME/192.168.1.10/g' \
+              -e 's|/home/<USER>/immich-data|/tmp/immich-data|g' \
+              -e 's|/home/<USER>/cloudflared|/tmp/cloudflared|g' \
+              compose/.env.example > /tmp/ci.env
+          docker compose -f compose/compose.yaml --env-file /tmp/ci.env config -q
+          echo "compose config OK"
+
+  shell-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bash syntax check all scripts
+        run: |
+          for f in scripts/*.sh; do bash -n "$f" && echo "OK: $f"; done
