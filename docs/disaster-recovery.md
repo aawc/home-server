@@ -217,6 +217,18 @@ curl -f http://<SERVER_LAN_IP>:2283/api/server/ping
 
 ---
 
+## Local-Repository Variant (Design 004, pending implementation)
+
+Design 004 adopts a local external-HDD restic repository as Phase 1
+(Phase 3 adds an off-site copy). The scenarios above use the B2 env
+file (`/etc/restic/b2.env`); for the local variant, substitute the
+local env file and first verify the mount guard (mountpoint +
+sentinel file) — never restore/backup against an unmounted empty
+directory on the primary disk. Unit changes are tracked in Design
+004 Section 10; until they land, treat B2 scenarios as canonical.
+
+---
+
 ## Verification Checklist (Post-Recovery)
 
 - [ ] `dig @<SERVER_LAN_IP> example.com +short` resolves

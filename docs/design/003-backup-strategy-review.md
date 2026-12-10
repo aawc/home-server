@@ -1,6 +1,6 @@
 # Design Document 003: Backup Strategy Review — On-Site SSD vs. Off-Site Cloud
 
-- **Status**: Proposed (owner review — revised 2026-12-09 per expert critique; no decision taken yet)
+- **Status**: Superseded by [`004-backup-local-restic-google-photos.md`](./004-backup-local-restic-google-photos.md) (2026-12-10) — retained as the cost/options analysis of record. Originally: Proposed (owner review — revised 2026-12-09 per expert critique; no decision taken yet)
 - **Date**: 2026-12-09
 - **Depends On**: [`001-immich-remote-access-and-backup.md`](./001-immich-remote-access-and-backup.md) Section 5 (restic + Backblaze B2 design, not yet installed)
 
