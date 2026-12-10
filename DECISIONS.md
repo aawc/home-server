@@ -346,3 +346,31 @@ All significant architectural, tooling, security, and operational decisions for 
   example networks) wired into pre-commit and CI security.yml, since
   stock gitleaks has no private-IP rule. Verified the check passes on
   the clean tree and fails on a planted literal IP.
+
+---
+
+## 2026-12-10T01:47:47-08:00 — Backup Strategy: Local Restic First, Off-Site on a Deadline (Design 004)
+
+- **Context**: An external LLM proposal (2026-12-10) recommended local
+  restic to a 4 TB HDD plus existing Google Photos copies, with no
+  cloud subscription and a second off-site drive as an undated future
+  improvement. Reviewed against Design 003 and the live compose
+  layout (`compose/compose.yaml`).
+- **Decision**: Adopt the proposal's mechanics (mount guard, Google
+  verification checklist, account-independence review, threat matrix)
+  with corrections, recorded in Design 004 which supersedes Design
+  003: (1) local restic first with mountpoint+sentinel guard and
+  auto-unmount, weekly prune; (2) restore proof including PostgreSQL
+  via Immich built-in dumps restored into the same pinned image;
+  (3) off-site copy within 30 days of proven restore — rotating
+  second HDD (weekly) or Hetzner BX21 — or an explicit recorded
+  acceptance of house-fire/theft risk; (4) Google Photos as a
+  verified secondary source only, never the plan. Concrete scope:
+  library/upload/profile/backups + Pi-hole/Kuma config in restic;
+  raw postgres/redis/model-cache excluded.
+- **Consequences**: Design 003 marked superseded (analysis retained).
+  Repo systemd units still target B2; local-variant unit changes are
+  listed in Design 004 Section 10 and land after owner approval.
+  Proposal flaws corrected: Takeout-first ordering, daily-backup vs.
+  disconnected-drive contradiction, B2-only cost table (Hetzner
+  halves the avoided fee at ~2 TB), optimistic capacity math.
