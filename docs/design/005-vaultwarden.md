@@ -1,6 +1,6 @@
 # Design Document 005: Vaultwarden Password Manager
 
-- **Status**: Implemented (2026-12-10: account created with TOTP 2FA, signups locked, tunnel verified; client setup on phone/desktop pending owner)
+- **Status**: Implemented (2026-12-10: account created with TOTP 2FA, signups locked, tunnel verified, phone app logged in; cellular test + desktop client pending owner)
 - **Date**: 2026-12-10
 - **Related**: [`001-immich-remote-access-and-backup.md`](./001-immich-remote-access-and-backup.md) (tunnel pattern), `docs/SECURITY-REVIEW.md` C2/H5 (LAN binds, network segmentation)
 
