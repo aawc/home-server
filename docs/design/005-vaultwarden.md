@@ -43,6 +43,7 @@ flowchart LR
 4. **Admin panel:** `ADMIN_TOKEN` (generated, stored in live `.env` 600 + password manager) protects `/admin`. Plaintext token accepted by Vaultwarden; Argon2 PHC hash is a future hardening step.
 5. **Exposure order:** LAN-only first -> account + 2FA -> signups off -> tunnel ingress + DNS -> remote verification. Never expose a fresh instance with open signups.
 6. **Backups:** `data/` (SQLite + `rsa_key.pem` + config) joins the Design 004 restic scope. Losing `rsa_key.pem` invalidates existing sessions/2FA challenges but not vault data; still back it up.
+7. **SMTP (added 2026-12-10):** Gmail SMTP (`smtp.gmail.com:587`, STARTTLS, App Password) configured in live `.env` + compose passthrough. Without it, organization invites and password hints silently never arrive (observed live: invite returned 200 but no mail; hint endpoint 400 "not configured"). Invited users can register despite `SIGNUPS_ALLOWED=false` (invitation token overrides). Container TZ set to `America/Los_Angeles` (all other services remain UTC).
 
 ## 4. Verification
 
