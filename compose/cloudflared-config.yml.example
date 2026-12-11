@@ -19,4 +19,9 @@ ingress:
     service: http://immich_server:2283
   - hostname: status.${DOMAIN}
     service: http://uptime-kuma:3001
+  # Vaultwarden (Design 005): no Cloudflare Access policy on this hostname -
+  # mobile/desktop clients authenticate to Vaultwarden directly. Do not add
+  # an Access app here without service tokens for every client.
+  - hostname: vault.${DOMAIN}
+    service: http://vaultwarden:80
   - service: http_status:404

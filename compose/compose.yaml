@@ -49,6 +49,7 @@ services:
     networks:
       - immich_default
       - uptime-kuma_default
+      - vaultwarden_default
     volumes:
       - ./cloudflared-config.yml:/etc/cloudflared/config.yml:ro
       - ./tunnel-credentials.json:/etc/cloudflared/credentials.json:ro
@@ -318,6 +319,58 @@ services:
       timeout: 10s
       retries: 3
 
+  # ---------------------------------------------------------------------------
+  # Vaultwarden (password manager; Design 005)
+  # ---------------------------------------------------------------------------
+  # Live deployment runs from ~/docker-compose/vaultwarden/ (C1 drift: repo
+  # path below uses IMMICH_DATA_DIR like other services). Digest-pinned to
+  # the live pull (2026-12-10, v1.37.5).
+  vaultwarden:
+    image: vaultwarden/server:1.37.5@sha256:4fe17f415f90087377d37c755e0ea3cf189dcc6794e49cdd2a9adbb4937d9e1f
+    container_name: vaultwarden
+    restart: unless-stopped
+    # Run as the data-dir owner: the image entrypoint execs as root, and
+    # cap_drop ALL removes DAC_OVERRIDE, so root cannot write a user-owned
+    # bind mount (crash-loops on rsa_key.pem). uid must match the owner of
+    # ${IMMICH_DATA_DIR}/vaultwarden.
+    user: "1000:1000"
+    environment:
+      - DOMAIN=https://vault.${DOMAIN:?DOMAIN is required}
+      - ADMIN_TOKEN=${VAULTWARDEN_ADMIN_TOKEN:?VAULTWARDEN_ADMIN_TOKEN is required}
+      # Target state: signups OFF. Set true only to create the first account,
+      # then flip back and recreate (Design 005).
+      - SIGNUPS_ALLOWED=${VAULTWARDEN_SIGNUPS_ALLOWED:-false}
+      - WEBSOCKET_ENABLED=true
+      - TZ=${TZ:-UTC}
+    volumes:
+      - ${IMMICH_DATA_DIR:?IMMICH_DATA_DIR is required}/vaultwarden:/data
+    # LAN-IP bind only (SECURITY-REVIEW C2): remote access via cloudflared.
+    # No Cloudflare Access in front of Vaultwarden (Design 005): mobile
+    # clients cannot complete Access OTP; Vaultwarden auth + 2FA is the
+    # control, ADMIN_TOKEN protects /admin.
+    ports:
+      - "${SERVER_LAN_IP:?SERVER_LAN_IP is required}:8080:80/tcp"
+      - "${SERVER_LAN_IP:?SERVER_LAN_IP is required}:3012:3012/tcp"
+    networks:
+      - vaultwarden_default
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80/alive"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+          pids: 256
+    logging: *default-logging
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
 networks:
   immich_default:
     external: true
@@ -330,3 +383,5 @@ networks:
   immich_backend:
     name: immich_backend
     internal: true
+  vaultwarden_default:
+    external: true
