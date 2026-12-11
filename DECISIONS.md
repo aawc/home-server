@@ -457,3 +457,22 @@ All significant architectural, tooling, security, and operational decisions for 
   setup (phone app + browser extension server URL
   https://vault.<DOMAIN>, cellular test) and adding vaultwarden
   data to restic scope under Design 004.
+
+---
+
+## 2026-12-10T23:37:28-08:00 — Vaultwarden SMTP Configured (Gmail App Password); TZ America/Los_Angeles
+
+- **Context**: Organization invite returned 200 but no email arrived;
+  password-hint endpoint 400 "not configured". Root cause: no SMTP
+  env vars. Owner added Gmail SMTP (smtp.gmail.com:587 STARTTLS App
+  Password) to live .env; first recreate still showed no SMTP in
+  container because compose only passes listed env vars.
+- **Decision**: Add SMTP_* passthrough to live + repo compose
+  (VAULTWARDEN_SMTP_* placeholders in .env.example; secret only in
+  live .env files). Verified in container: host/port/security/from
+  correct. Set Vaultwarden TZ=America/Los_Angeles (other services
+  remain UTC). Invited users register despite SIGNUPS_ALLOWED=false
+  via invitation token.
+- **Consequences**: Invites/hints/verification mail now functional;
+  owner to resend the pending organization invite and confirm
+  delivery. Design 005 security decision 7 records the rationale.
