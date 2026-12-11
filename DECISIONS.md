@@ -438,3 +438,22 @@ All significant architectural, tooling, security, and operational decisions for 
   .env.example placeholders, cloudflared template ingress, Design
   005). Pending owner actions: create account, then tunnel/DNS
   steps and restic-scope addition per Design 005 checklist.
+
+---
+
+## 2026-12-10T22:53:11-08:00 — Vaultwarden Account Created; Signups Locked, Tunnel Verified (Design 005 Complete)
+
+- **Context**: First-account creation via SSH localhost tunnel failed
+  twice (browser secure-context error on LAN IP, then web client
+  "Insecure URL not allowed" on http://localhost:8080 with no request
+  reaching server logs). Switched to tunnel HTTPS: DOMAIN restored
+  to https://vault.<DOMAIN>, live ingress added, cloudflared
+  recreated (photos tunnel verified still 200).
+- **Decision**: Owner created account at https://vault.<DOMAIN>
+  with TOTP 2FA immediately after DNS CNAME. SIGNUPS_ALLOWED=false
+  set in live .env and container recreated; register endpoint
+  verified 404, /alive 200 via tunnel and LAN.
+- **Consequences**: Design 005 implemented. Remaining: owner client
+  setup (phone app + browser extension server URL
+  https://vault.<DOMAIN>, cellular test) and adding vaultwarden
+  data to restic scope under Design 004.
