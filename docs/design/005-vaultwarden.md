@@ -7,7 +7,7 @@
 ### Implementation Progress
 - [x] Live install: `~/docker-compose/vaultwarden/` (compose + `.env` 600 + `data/`), LAN-IP binds 8080/3012, own network `vaultwarden_default`, healthy (`/alive` OK)
 - [x] Repo target state: digest-pinned service in `compose/compose.yaml`, placeholders in `compose/.env.example`, tunnel ingress in `cloudflared-config.yml.example`
-- [ ] Owner creates first account at `http://<SERVER_LAN_IP>:8080` (strong unique password + TOTP 2FA)
+- [ ] Owner creates first account via SSH tunnel to localhost (`ssh -L 8080:<SERVER_LAN_IP>:8080 <USER>@<SERVER_LAN_IP>`, then browse `http://localhost:8080`) — strong unique password + TOTP 2FA. **Required:** the web vault needs a secure context for the Subtle Crypto API; plain `http://<SERVER_LAN_IP>:8080` is rejected by browsers ("You are not using a secure context"). Localhost is a secure context; the tunnel keeps the instance unexposed during signup.
 - [ ] Flip `SIGNUPS_ALLOWED=false` in live `.env`, recreate container
 - [ ] Add `vault.<DOMAIN>` ingress to live rendered `cloudflared-config.yml`, join `vaultwarden_default` to `cloudflared` (recreate), create proxied DNS CNAME `vault` -> `<TUNNEL_ID>.cfargotunnel.com` in Cloudflare dashboard
 - [ ] Verify remote login from phone (cellular, Wi-Fi off) + WebSocket sync
