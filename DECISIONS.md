@@ -414,3 +414,27 @@ All significant architectural, tooling, security, and operational decisions for 
   measurement: Takeout export email sizes per account. If confirmed
   ~2 TB, budget covers a larger primary disk as well as the 4 TB
   backup target.
+
+---
+
+## 2026-12-10T22:35:19-08:00 — Vaultwarden Installed LAN-Only; Tunnel After Account Lock-Down (Design 005)
+
+- **Context**: Owner requested Vaultwarden password manager.
+  Installed live at ~/docker-compose/vaultwarden/ following the
+  existing per-project pattern: LAN-IP binds (8080 + 3012 websocket),
+  own external network vaultwarden_default, SQLite data dir, image
+  v1.37.5 digest-pinned in repo compose. First start crash-looped:
+  image entrypoint execs as root and cap_drop ALL removes
+  DAC_OVERRIDE, so root cannot write the user-owned bind mount.
+  Fixed by running as 1000:1000 with cap_drop ALL retained; /alive
+  verified healthy.
+- **Decision**: Exposure sequence is LAN-only -> first account with
+  strong password + TOTP 2FA -> SIGNUPS_ALLOWED=false -> tunnel
+  ingress + DNS CNAME. No Cloudflare Access in front of the vault
+  hostname (breaks mobile/desktop clients; Vaultwarden auth + 2FA
+  is the control). ADMIN_TOKEN generated into live .env (600) and
+  delivered to owner for password-manager storage.
+- **Consequences**: Repo target state updated (compose service,
+  .env.example placeholders, cloudflared template ingress, Design
+  005). Pending owner actions: create account, then tunnel/DNS
+  steps and restic-scope addition per Design 005 checklist.
