@@ -1,16 +1,16 @@
 # Design Document 005: Vaultwarden Password Manager
 
-- **Status**: In progress (installed LAN-only 2026-12-10; account creation, signup lock-down, and tunnel exposure pending)
+- **Status**: Implemented (2026-12-10: account created with TOTP 2FA, signups locked, tunnel verified; client setup on phone/desktop pending owner)
 - **Date**: 2026-12-10
 - **Related**: [`001-immich-remote-access-and-backup.md`](./001-immich-remote-access-and-backup.md) (tunnel pattern), `docs/SECURITY-REVIEW.md` C2/H5 (LAN binds, network segmentation)
 
 ### Implementation Progress
 - [x] Live install: `~/docker-compose/vaultwarden/` (compose + `.env` 600 + `data/`), LAN-IP binds 8080/3012, own network `vaultwarden_default`, healthy (`/alive` OK)
 - [x] Repo target state: digest-pinned service in `compose/compose.yaml`, placeholders in `compose/.env.example`, tunnel ingress in `cloudflared-config.yml.example`
-- [ ] Owner creates first account at `https://vault.<DOMAIN>` immediately after DNS (below), then enables TOTP 2FA. **Note:** creation via `http://localhost:8080` over an SSH tunnel was tried first and rejected by the web client ("Insecure URL not allowed. All URLs must use HTTPS" — no request reached the server logs), even with `DOMAIN=http://localhost:8080`. Real HTTPS via the tunnel is the supported path; keep the open-signup window to minutes by creating the account immediately after DNS propagates.
-- [ ] Flip `SIGNUPS_ALLOWED=false` in live `.env`, recreate container
+- [x] Owner creates first account at `https://vault.<DOMAIN>` immediately after DNS (below), then enables TOTP 2FA. **Note:** creation via `http://localhost:8080` over an SSH tunnel was tried first and rejected by the web client ("Insecure URL not allowed. All URLs must use HTTPS" — no request reached the server logs), even with `DOMAIN=http://localhost:8080`. Real HTTPS via the tunnel is the supported path; keep the open-signup window to minutes by creating the account immediately after DNS propagates.
+- [x] Flip `SIGNUPS_ALLOWED=false` in live `.env`, recreate container (verified: register endpoint returns 404)
 - [x] Add `vault.<DOMAIN>` ingress to live rendered `cloudflared-config.yml`, join `vaultwarden_default` to `cloudflared` (recreated 2026-12-10, tunnel re-registered)
-- [ ] Owner creates proxied DNS CNAME `vault` -> `<TUNNEL_ID>.cfargotunnel.com` in Cloudflare dashboard
+- [x] Owner creates proxied DNS CNAME `vault` -> `<TUNNEL_ID>.cfargotunnel.com` in Cloudflare dashboard (verified: `https://vault.<DOMAIN>/alive` 200 via tunnel)
 - [ ] Verify remote login from phone (cellular, Wi-Fi off) + WebSocket sync
 - [ ] Add Vaultwarden data dir to restic backup scope (Design 004 Section 3)
 
