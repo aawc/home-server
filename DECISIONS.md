@@ -374,3 +374,25 @@ All significant architectural, tooling, security, and operational decisions for 
   Proposal flaws corrected: Takeout-first ordering, daily-backup vs.
   disconnected-drive contradiction, B2-only cost table (Hetzner
   halves the avoided fee at ~2 TB), optimistic capacity math.
+
+---
+
+## 2026-12-10T16:25:08-08:00 — Found 1.8 TB Disk: Phase 1 at $0, 4 TB Purchase Gated on Measured Size (Design 004 Addendum)
+
+- **Context**: Owner found a second Samsung T7 Touch 1.8 TB USB SSD
+  identical to the primary disk, already owned. Not yet attached or
+  health-verified (host shows only the primary T7).
+- **Decision**: Use the found disk as the Phase 1 local restic target
+  immediately after SMART verification (health, power-on hours,
+  percent used), ext4 format, and mount guard. Defer the 4 TB HDD
+  purchase behind a capacity gate: measure the deduped library after
+  the first Takeout account import (owner's ~2 TB figure is the
+  pre-dedup cross-account sum and overstates Immich size).
+  <=~1.4 TB deduped: 1.8 TB disk suffices with 7/4/12 retention.
+  >=~1.6 TB: buy 4 TB, found disk demoted to staging. SSD shelf
+  leakage risk mitigated by daily mounted use; never drawer-store
+  unpowered as sole copy. Phase 3 off-site requirement unchanged.
+- **Consequences**: Design 004 Section 11 addendum records the
+  re-evaluation. Phase 1 cost drops to $0 and can start before the
+  Takeout import. Remaining unknown is measured deduped size, gated
+  after first import.

@@ -38,7 +38,7 @@ The external proposal ("Design Document 004: Local Restic + Google Photos") reco
 
 Do not debate the second drive or the cloud until a restore has been proven. Sequence:
 
-1. **Phase 1 — Local protection now.** Buy the 4 TB HDD, create a local restic repo (Section 4), back up the current library (377 MB today, growing) plus database dumps and config (Section 3). Daily, automated, mount-guarded. This is fast (no multi-day cloud upload at 2 TB) and protects against the common failures: accidental deletion, bad update, primary SSD death.
+1. **Phase 1 — Local protection now.** Buy the 4 TB HDD, create a local restic repo (Section 4), back up the current library (377 MB today, growing) plus database dumps and config (Section 3). Daily, automated, mount-guarded. This is fast (no multi-day cloud upload at 2 TB) and protects against the common failures: accidental deletion, bad update, primary SSD death. **Update 2026-12-10 (Section 11): a found identical 1.8 TB disk makes Phase 1 start at $0 today; the 4 TB purchase is deferred behind a measured-size gate.**
 2. **Phase 2 — Prove recoverability.** Restore one photo, one video, and the PostgreSQL dump into a scratch instance using the same pinned Postgres image as `compose/compose.yaml`; verify albums/users/metadata. A backup is only operational when it can be restored independently of the original server, its OS, and its credentials (003 S5 principle, retained).
 3. **Phase 3 — Off-site copy, with a deadline.** Within 30 days of Phase 2 passing, exactly one of:
    - **Rotating second 4 TB HDD** stored off-site, swapped **weekly** (monthly rotation can lose a month of photos), or
@@ -140,3 +140,38 @@ Repo-side unit changes needed (not yet implemented; current `systemd/restic-immi
 ---
 
 *Supersession note: Design 003 remains the cost/options analysis of record. Design 004 is the decision record: local restic first, restore proof second, off-site copy on a deadline third, Google Photos as a verified secondary source throughout.*
+
+---
+
+## 11. Addendum 2026-12-10 — Second identical 1.8 TB disk found
+
+**New fact:** the owner found a second Samsung T7 Touch 1.8 TB USB SSD, identical to the primary disk, already owned ($0 sunk cost). It is **not yet attached or verified** (host currently shows only the primary T7). Re-evaluation:
+
+### What changes
+
+- **Phase 1 starts today at $0.** No purchase blocker: attach, verify, format, mount-guard, first backup of the current library. The 4 TB HDD purchase is deferred, not cancelled.
+- **SSD backup target is operationally better than HDD here:** prune, `restic check`, and restores over USB SSD are minutes instead of hours. The known SSD shelf risk (NAND charge leakage while unpowered, worse when old/full/warm) is mitigated by daily mounted use — this disk must never sit unpowered in a drawer for months as the only backup copy.
+- **Identical model = minor correlated-failure risk** (same batch/firmware). Acceptable for Phase 1; Phase 3 off-site diversity matters more.
+
+### Capacity gate — the 1.8 TB question
+
+Restic repo size ~= deduped library + Immich-generated thumbs/transcodes (+10-20%) + churn x retention window. Photos/videos dedup poorly across *different* files, but the owner's ~2 TB estimate is the **pre-dedup sum across accounts** — the same photo in two accounts counts twice there and once in Immich. The deduped size is unknown until Takeout sizes/import counts are measured.
+
+| Deduped library (measured) | 1.8 TB disk verdict |
+| :--- | :--- |
+| <= ~1.4 TB | **Fits.** Keep as Phase 1 target; retention 7 daily / 4 weekly / 12 monthly; alert at 75% disk usage. 4 TB purchase may never be needed. |
+| ~1.4-1.6 TB | **Marginal.** Fits only with tight retention and low churn; buy the 4 TB and demote this disk to staging/rotation candidate. |
+| >= ~1.6 TB (incl. the ~2 TB estimate) | **Does not fit** as sole backup (repo would exceed the disk before history). 4 TB purchase required; found disk becomes Takeout staging overflow only. |
+
+**Gate procedure:** after the first account import, measure the deduped library (`du` on `<IMMICH_DATA_DIR>/library` + `upload`), extrapolate across remaining accounts, and apply the table. Do not guess from the 2 TB estimate.
+
+### Sequencing with the import
+
+1. Attach disk 2; verify health first (`smartctl -H`, power-on hours, percent used, media/data-integrity errors — it was "lying around" with unknown history/storage conditions). Fail = do not trust; fall back to buying the 4 TB.
+2. Format ext4, stable mount by UUID, mount guard + sentinel (Section 4), Phase 1 backup of current library.
+3. During Takeout import: stage zips on the primary disk per-account as planned (003 Appendix A.2); use disk 2 only as overflow staging if space bites, in a separate directory — never inside the restic repo path.
+4. After import: apply the capacity gate. Phase 3 (off-site) is unchanged — a rotation pair of 1.8 TB disks only works if the library fits the gate's first row.
+
+### Revised cost picture
+
+Phase 1: **$0**. The ~$90 4 TB HDD becomes a conditional purchase decided by measurement, not an assumption. Everything else in Sections 2-10 stands.
