@@ -163,6 +163,10 @@ Restic repo size ~= deduped library + Immich-generated thumbs/transcodes (+10-20
 | ~1.4-1.6 TB | **Marginal.** Fits only with tight retention and low churn; buy the 4 TB and demote this disk to staging/rotation candidate. |
 | >= ~1.6 TB (incl. the ~2 TB estimate) | **Does not fit** as sole backup (repo would exceed the disk before history). 4 TB purchase required; found disk becomes Takeout staging overflow only. |
 
+**Gate update 2026-12-10:** owner confirms **little photo overlap between accounts**, so deduped size ~= cross-account sum ~= the ~2 TB estimate. The gate therefore resolves to the third row: **the 1.8 TB disk cannot be the final backup target.** Revised roles: found disk = interim Phase 1 backup (protects the library until it outgrows ~1.4 TB) + Takeout staging overflow; **4 TB HDD purchase is back on** as the final Phase 1 target. Confirm exact size from Takeout export emails (per-account GB reported before download) — if the measured total surprises below ~1.4 TB, the gate reopens.
+
+**Primary-disk warning (new):** the primary T7 is also 1.8 TB with ~1.6 TB free. A ~2 TB deduped library **does not fit on the primary disk either** — the import would fill the root filesystem. If Takeout sizes confirm ~2 TB, storage planning must cover both disks: e.g. larger primary (4 TB SSD ~$250, or 4 TB HDD ~$90 accepting slower random access) **and** a 4 TB backup target. Do not start the bulk import until per-account sizes are known and the primary-fit question is answered.
+
 **Gate procedure:** after the first account import, measure the deduped library (`du` on `<IMMICH_DATA_DIR>/library` + `upload`), extrapolate across remaining accounts, and apply the table. Do not guess from the 2 TB estimate.
 
 ### Sequencing with the import

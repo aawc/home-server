@@ -396,3 +396,21 @@ All significant architectural, tooling, security, and operational decisions for 
   re-evaluation. Phase 1 cost drops to $0 and can start before the
   Takeout import. Remaining unknown is measured deduped size, gated
   after first import.
+
+---
+
+## 2026-12-10T16:26:55-08:00 — Little Cross-Account Overlap: 1.8 TB Disk Is Interim Only; Primary Fit at Risk (Design 004 Addendum)
+
+- **Context**: Owner confirms little photo overlap between Google
+  accounts, so the deduped Immich library ~= the ~2 TB cross-account
+  sum (previous entry's capacity gate, third row).
+- **Decision**: Found 1.8 TB disk serves as interim Phase 1 backup
+  (until library outgrows ~1.4 TB) plus Takeout staging overflow;
+  the 4 TB HDD purchase is back on as the final backup target.
+  Flagged new risk: the primary 1.8 TB T7 (~1.6 TB free) cannot hold
+  a ~2 TB library either — bulk import must not start until Takeout
+  per-account sizes confirm the total and primary storage is sized.
+- **Consequences**: Design 004 Section 11 gate updated. Next
+  measurement: Takeout export email sizes per account. If confirmed
+  ~2 TB, budget covers a larger primary disk as well as the 4 TB
+  backup target.
