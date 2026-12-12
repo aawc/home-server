@@ -1,6 +1,6 @@
 # Design Document 006: Self-Hosted AI Harness via OpenRouter (Mobile Access)
 
-- **Status**: Proposed (owner review — no install yet; needs OpenRouter API key + budget decision)
+- **Status**: Parked (2026-12-11: owner monthly budget is $0 — design only, no install. Revisit if budget changes; note OpenRouter also offers free-tier models with rate limits, which would fit a $0 budget if ever wanted)
 - **Date**: 2026-12-11
 - **Related**: [`001-immich-remote-access-and-backup.md`](./001-immich-remote-access-and-backup.md) (tunnel pattern), [`005-vaultwarden.md`](./005-vaultwarden.md) (no-Access-behind-tunnel rationale), [`004-backup-local-restic-google-photos.md`](./004-backup-local-restic-google-photos.md) (backup scope)
 
@@ -115,7 +115,7 @@ Why:
 ## 7. Open questions for owner
 
 - [ ] Approve LiteLLM + Open WebUI (recommended) or prefer LibreChat (deeper agents) / Khoj (native Android app)?
-- [ ] Monthly budget ceiling for OpenRouter (sets LiteLLM key caps)?
+- [x] Monthly budget ceiling for OpenRouter: **$0 (2026-12-11)** — design parked; revisit only if budget > $0 or free-tier models are explicitly wanted
 - [ ] Is a coding-agent harness (run coding tasks on this server from phone) in scope, or chat/tools assistant only?
 - [ ] Any model preferences (e.g. default cheap model for everyday chat)?
 
