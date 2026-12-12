@@ -9,7 +9,7 @@
 - [ ] Owner creates OpenRouter account + API key with spend limit; sets monthly budget ceiling
 - [ ] Phase 1: LiteLLM gateway + Open WebUI, LAN-only, first user, signups disabled
 - [ ] Phase 2: Tunnel exposure `ai.<DOMAIN>` + Android PWA install + cellular test
-- [ ] Phase 3 (optional): MCP tools / coding-agent harness (separate review)
+- [ ] Phase 3 (optional): MCP tools / OpenCode coding harness, sandboxed (separate review)
 
 ---
 
@@ -49,7 +49,8 @@ Key principle: **the OpenRouter key never leaves the server.** The phone and UI 
 | Khoj | Personal knowledge agents, research | **Native Android app** (only one here) | 1-2 containers | Best phone app; weaker as general multi-model chat |
 | LobeChat / Big-AGI | Agents/plugins, MCP (Lobe) | PWA | 1 container | Polished chat UIs; thinner tool ecosystem |
 | Dify / Flowise / Langflow | Visual workflow/agent builders | None (web admin) | 2-4 containers | Builder platforms, not a phone assistant; overkill |
-| OpenHands (coding) | Autonomous SWE agent in sandbox | Web UI only | Heavy (Docker-in-Docker) | Only if goal is coding tasks on this host; highest risk, Phase 3 |
+| OpenHands (coding) | Autonomous SWE agent in sandbox | Web UI only | Heavy (Docker-in-Docker) | Coding tasks on this host; highest risk, Phase 3 |
+| OpenCode (coding) | Best-in-class terminal coding agent: file edits, shell, LSP, MCP, sessions; multi-provider incl. OpenRouter; `opencode serve` headless + web UI | No mobile app; TUI-first (SSH client + tmux from phone is workable but cramped) | Binary on host, light | **Preferred Phase 3 coding harness** — but shell/file access means sandboxing is mandatory (Section 6); not a chat assistant replacement |
 
 ### Access from Android
 
@@ -87,7 +88,7 @@ Why:
 
 1. **Phase 1 (LAN-only):** LiteLLM + Open WebUI containers (live project `~/docker-compose/ai-harness/` + repo target state), OpenRouter key in server `.env`, virtual key issued, first user created, signups disabled, test chat on LAN.
 2. **Phase 2 (remote):** `ai.<DOMAIN>` tunnel ingress + DNS CNAME (same pattern as Vaultwarden), Android Chrome PWA install, cellular test, Kuma monitor added.
-3. **Phase 3 (optional, separate review):** MCP tools (read-only first: e.g. Kuma status), web search, or a coding-agent harness if wanted. No home-admin credentials (Vaultwarden/Pi-hole admin) are ever exposed to the LLM.
+3. **Phase 3 (optional, separate review):** MCP tools (read-only first: e.g. Kuma status), web search, or a coding harness. For coding, **OpenCode is preferred over OpenHands on this host** (light binary, no Docker-in-Docker, excellent agent loop, OpenRouter support) — with mandatory sandboxing: dedicated Unix user, workdir confined to a specific repo, no Docker socket, no access to home secrets (`.env` files, Vaultwarden data), LAN/SSH access first (phone via SSH client + tmux); tunnel exposure only behind Cloudflare Access + `OPENCODE_SERVER_PASSWORD`, after explicit risk review. An agent that can run shell commands as your user must never be internet-facing by default. No home-admin credentials (Vaultwarden/Pi-hole admin) are ever exposed to any LLM.
 
 ## 7. Open questions for owner
 
