@@ -591,3 +591,17 @@ All significant architectural, tooling, security, and operational decisions for 
 - **Consequences**: Design 006 updated. Pending owner: confirm
   PWA-primary path, monthly budget ceiling, OpenRouter key
   placement; then Phase 1 install (LAN-only first).
+
+---
+
+## 2026-12-11T21:53:14-08:00 — AI Harness Design Parked (Owner Budget $0)
+
+- **Context**: Owner set monthly budget for OpenRouter to $0 and
+  instructed to keep Design 006 as a design for now.
+- **Decision**: Park Design 006 (Open WebUI PWA + LiteLLM ->
+  OpenRouter). No install, no API key, no tunnel changes.
+  Revisit only if budget becomes > $0 or owner explicitly wants
+  OpenRouter free-tier models (rate-limited, $0) later.
+- **Consequences**: Design 006 status Parked; budget question
+  answered in doc. All other constraints/decisions in Design 006
+  remain of record for a future build.
