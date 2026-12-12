@@ -496,3 +496,23 @@ All significant architectural, tooling, security, and operational decisions for 
 - **Consequences**: Design 006 proposed, no install yet. Pending
   owner: stack approval, OpenRouter key + monthly budget ceiling,
   scope confirmation (chat/tools vs coding agent).
+
+---
+
+## 2026-12-11T21:43:48-08:00 — OpenCode Evaluated: Preferred Phase 3 Coding Harness, Not a Chat Replacement
+
+- **Context**: Owner asked why OpenCode was not considered. It was
+  missed: Design 006 grouped coding harnesses as OpenHands-style
+  Phase 3 without evaluating OpenCode (terminal coding agent:
+  file/shell tools, MCP, OpenRouter support, opencode serve +
+  web UI).
+- **Decision**: Add OpenCode to Design 006 options as the preferred
+  Phase 3 coding harness (light binary, no Docker-in-Docker),
+  gated on sandboxing: dedicated Unix user, repo-confined workdir,
+  no Docker socket or home secrets, LAN/SSH first, tunnel only
+  behind Access + server password after explicit review. OpenCode
+  does not replace LiteLLM + Open WebUI for phone chat (TUI-first,
+  no mobile app, no per-key budgets, shell blast radius).
+- **Consequences**: Design 006 options table + Phase 3 updated.
+  Recommendation unchanged: chat stack first, OpenCode later if
+  coding-on-server is wanted.
