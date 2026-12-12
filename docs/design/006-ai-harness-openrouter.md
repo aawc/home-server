@@ -54,9 +54,16 @@ Key principle: **the OpenRouter key never leaves the server.** The phone and UI 
 
 ### Access from Android
 
-1. **PWA** (Open WebUI / LobeChat): Chrome "Add to Home Screen" — full-screen, mic input, no store app. Zero extra accounts. Push notifications limited.
-2. **Native app**: Khoj's Android app, or generic OpenAI-compatible clients (e.g. Chatbox) pointed at LiteLLM with a virtual key. Chatbox is chat-only (no server tools/RAG).
-3. **Chat bots** (Telegram etc.): possible front-ends for some harnesses; adds a third-party account holding your prompts. Not recommended as primary.
+1. **PWA** (Open WebUI / LobeChat / LibreChat): Chrome "Add to Home Screen" — full-screen, mic input, no store app. Push notifications limited. Feels app-like; zero extra installs.
+2. **Native Android apps talking to your server** (harness stays on this host):
+   - **Khoj official Android app** → self-hosted Khoj server: chat, voice, personal agents/docs. Best native experience; Khoj is weaker as a general multi-model assistant.
+   - **Chatbox (Android)** → any OpenAI-compatible endpoint: point it at LiteLLM (virtual key) or OpenRouter directly. Chat-only (no server tools/RAG), but simple and polished.
+   - **Generic BYOK chat clients** (Play Store / F-Droid apps accepting a custom API base URL + key): same pattern as Chatbox; quality varies — prefer open-source/F-Droid builds.
+   - **Telegram (native app) → bot front-end**: community bots bridge Telegram to Open WebUI/LibreChat-style backends; convenient, but prompts transit Telegram's cloud. Not recommended as primary.
+   - **SSH apps (Termius, JuiceSSH) → OpenCode in tmux**: the coding-harness-from-phone path (Phase 3, sandboxed user only).
+3. **On-phone only** (no server harness): a BYOK chat app holding an OpenRouter key directly. Simplest, but the key lives on the phone (mitigate with OpenRouter dashboard spend limit) and there are no server tools, shared history, or budgets. Not recommended as the main setup.
+
+   **App + gateway combo (best of both):** a native client (Chatbox/Khoj) pointed at **LiteLLM with a virtual key** — native UX, server-side budgets/allowlists, real OpenRouter key never on the phone.
 
 ### Gateway (recommended regardless of front-end)
 
