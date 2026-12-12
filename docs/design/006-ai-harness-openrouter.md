@@ -75,11 +75,12 @@ On-phone-only clients are excluded. Three options meet the constraint:
 
 | Path | Server side | Harness features | Trade-off |
 | :--- | :--- | :--- | :--- |
-| **Khoj app -> Khoj server -> LiteLLM -> OpenRouter** | Khoj (chat, agents, RAG over your docs, voice) | Full: agents, research, document Q&A, voice | Only first-party native app + server pair. Khoj chat/model flexibility is narrower than Open WebUI; server stack is Khoj + Postgres + LiteLLM |
-| **Chatbox -> LiteLLM -> OpenRouter** | LiteLLM only (gateway) | None server-side: routing, budgets, model allowlists only | Simplest native app; but the "harness" is just a proxy — no tools/RAG/agents/history sync beyond the phone |
+| Khoj app -> Khoj server -> LiteLLM -> OpenRouter | Khoj (chat, agents, RAG over your docs, voice) | Full: agents, research, document Q&A, voice | **Rejected by owner (2026-12-11)** — do not use |
+| **Chatbox -> LiteLLM -> OpenRouter** | LiteLLM only (gateway) | None server-side: routing, budgets, model allowlists only | Simplest native app; but the "harness" is just a proxy — no tools/RAG/agents/history sync beyond the phone. LiteLLM must be tunnel-exposed (`ai.<DOMAIN>`) with virtual-key auth (admin endpoints protected by master key) |
+| Chatbox -> Open WebUI API -> LiteLLM -> OpenRouter | Open WebUI (tools/RAG/history) + LiteLLM internal | Partial via API: chat completions + history; tools/RAG over API limited, compatibility unverified | Native app + real harness, at the cost of API-compatibility risk to verify at install |
 | **Telegram -> bot -> harness server -> OpenRouter** | LibreChat/Open WebUI backend via community bot | Depends on backend | Native app convenience, but prompts transit Telegram cloud; bot quality varies |
 
-**Revised recommendation under this constraint: Khoj Android app + self-hosted Khoj + LiteLLM.** Architecture: phone app -> tunnel (`khoj.<DOMAIN>`) -> Khoj server -> LiteLLM (internal network, virtual key) -> OpenRouter. Only Khoj is tunnel-exposed (its own accounts; signups locked after first user); LiteLLM stays internal so the OpenRouter key and budgets remain server-side. Choose Chatbox + LiteLLM instead only if simple chat is enough and harness features are not wanted. Open WebUI PWA remains the fallback if native-app experience disappoints.
+**Revised recommendation (Khoj rejected): Chatbox -> LiteLLM -> OpenRouter** if a native app is the hard requirement and chat is the main use — accept that the server is a gateway (budgets/routing), not a full harness. If harness features (tools/RAG/shared history) matter more than a native app, Open WebUI PWA (installable, app-like) + LiteLLM remains the better system; Chatbox against the Open WebUI API is the unverified middle path. Telegram-bot remains available but not recommended (prompt privacy).
 
 ## 4. Recommendation
 

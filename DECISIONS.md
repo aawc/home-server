@@ -535,3 +535,22 @@ All significant architectural, tooling, security, and operational decisions for 
   Pending owner: confirm Khoj path (vs Chatbox simplicity),
   OpenRouter key + budget ceiling. Phase 1 install follows the
   Vaultwarden pattern once approved.
+
+---
+
+## 2026-12-11T21:48:01-08:00 — Khoj Rejected by Owner; Chatbox + LiteLLM Is the Native-App Path
+
+- **Context**: Owner rejected Khoj. Remaining native Android app ->
+  self-hosted server -> OpenRouter paths: Chatbox -> LiteLLM
+  (gateway only), Chatbox -> Open WebUI API -> LiteLLM (partial
+  harness, compatibility unverified), Telegram bot -> harness
+  backend (prompts transit Telegram).
+- **Decision**: Revised recommendation: Chatbox + LiteLLM
+  (tunnel-exposed at ai.<DOMAIN> with virtual keys; LiteLLM admin
+  protected by master key) if native app is the hard requirement
+  and chat suffices. If harness features matter more, Open WebUI
+  PWA + LiteLLM (internal) is the better system. No install until
+  owner picks.
+- **Consequences**: Design 006 constrained table updated (Khoj row
+  marked rejected). Pending owner: Chatbox-gateway vs Open WebUI
+  PWA priority call, OpenRouter key + budget ceiling.
