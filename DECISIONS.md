@@ -554,3 +554,23 @@ All significant architectural, tooling, security, and operational decisions for 
 - **Consequences**: Design 006 constrained table updated (Khoj row
   marked rejected). Pending owner: Chatbox-gateway vs Open WebUI
   PWA priority call, OpenRouter key + budget ceiling.
+
+---
+
+## 2026-12-11T21:50:06-08:00 — Constraints Converge: Chatbox + LiteLLM (No Telegram, No Experiments)
+
+- **Context**: Owner rejected Telegram path (prompts must not
+  transit Telegram cloud) and the Chatbox -> Open WebUI API path
+  (compatibility unverified; owner does not want experiments).
+  Combined with earlier constraints (native Android app, server
+  talks to OpenRouter, no Khoj, not on-phone-only), one option
+  remains standing.
+- **Decision**: Chatbox (Android) -> LiteLLM (tunnel-exposed at
+  ai.<DOMAIN>, virtual-key auth, master key server-side only) ->
+  OpenRouter (key server-side only). Both integrations documented
+  and standard. Server is a gateway (budgets/allowlists/
+  fallbacks/logging), not a full harness; Open WebUI can be added
+  alongside later for browser use.
+- **Consequences**: Design 006 constrained table updated with
+  rejections recorded. Pending owner: monthly budget ceiling +
+  OpenRouter key placement, then Phase 1 install.
