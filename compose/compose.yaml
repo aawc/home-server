@@ -49,6 +49,13 @@ services:
     networks:
       - immich_default
       - uptime-kuma_default
+      # Live Kuma project (~/docker-compose/uptime-kuma) defines its own
+      # compose-managed network kuma_network -> uptime-kuma_kuma_network,
+      # NOT uptime-kuma_default (C1 drift). Without this attachment,
+      # cloudflared cannot resolve the uptime-kuma container name and
+      # status.<DOMAIN> returns 502 (observed 2026-12-11). Remove at C1
+      # migration when live Kuma joins uptime-kuma_default.
+      - uptime-kuma_kuma_network
       - vaultwarden_default
     volumes:
       - ./cloudflared-config.yml:/etc/cloudflared/config.yml:ro
@@ -394,4 +401,7 @@ networks:
     name: immich_backend
     internal: true
   vaultwarden_default:
+    external: true
+  uptime-kuma_kuma_network:
+    name: uptime-kuma_kuma_network
     external: true
