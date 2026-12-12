@@ -476,3 +476,23 @@ All significant architectural, tooling, security, and operational decisions for 
 - **Consequences**: Invites/hints/verification mail now functional;
   owner to resend the pending organization invite and confirm
   delivery. Design 005 security decision 7 records the rationale.
+
+---
+
+## 2026-12-11T21:41:28-08:00 — AI Harness Design: LiteLLM + Open WebUI via OpenRouter (Design 006, Proposed)
+
+- **Context**: Owner wants a self-hosted AI harness on this server
+  using OpenRouter models, invocable from an Android app. Options
+  compared in Design 006: Open WebUI, LibreChat, AnythingLLM, Khoj,
+  LobeChat/Big-AGI, Dify/Flowise, OpenHands; access via PWA, native
+  apps, or chat bots; LiteLLM as gateway.
+- **Decision**: Recommend LiteLLM Proxy (virtual keys with spend
+  caps + model allowlists; OpenRouter key server-side only) +
+  Open WebUI (PWA on Android), LAN-only first, then tunnel at
+  ai.<DOMAIN> with app-level auth (no Cloudflare Access, per
+  Design 005 rationale). LibreChat is the upgrade path for deeper
+  agents; Khoj only if a native Android app is the priority;
+  coding-agent harness deferred to a separate Phase 3 review.
+- **Consequences**: Design 006 proposed, no install yet. Pending
+  owner: stack approval, OpenRouter key + monthly budget ceiling,
+  scope confirmation (chat/tools vs coding agent).
