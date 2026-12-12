@@ -605,3 +605,25 @@ All significant architectural, tooling, security, and operational decisions for 
 - **Consequences**: Design 006 status Parked; budget question
   answered in doc. All other constraints/decisions in Design 006
   remain of record for a future build.
+
+---
+
+## 2026-12-11T22:07:01-08:00 — Design 006 Revised: Two-App (Open WebUI + OpenCode), $0 Free Models Revive It
+
+- **Context**: External LLM design doc integrated. Converges with
+  prior analysis (Open WebUI general + OpenCode coding, LibreChat
+  deferred) and adds: free-tier OpenRouter models (makes owner
+  $0 budget viable), OpenCode in isolated Docker container,
+  Cloudflare Access on coding UI, MCP research tools, phased
+  two-app rollout. Server measured: 14 GiB RAM, 16 cores.
+- **Decision**: Rewrite Design 006 crisp: Open WebUI (chat) +
+  OpenCode container (coding, sandboxed, Access-mandatory) +
+  LiteLLM gateway (virtual keys, free-model allowlist; real key
+  never in coding container) -> OpenRouter free models.
+  Alternatives table retains all rejections (Khoj, Telegram,
+  Chatbox-API experiment, on-phone-only) and deferrals
+  (LibreChat, unified UI as Phase 5). Status Proposed (design
+  only, no install until owner go).
+- **Consequences**: Design 006 supersedes parked version. Owner
+  constraints from earlier entries remain in force and are
+  recorded in the alternatives table.
