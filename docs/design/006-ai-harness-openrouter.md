@@ -69,6 +69,18 @@ Key principle: **the OpenRouter key never leaves the server.** The phone and UI 
 
 **LiteLLM Proxy**: one OpenAI-compatible endpoint in front of OpenRouter; per-key budgets (`max_budget`), model allowlists, fallbacks, spend logging. This is what makes phone access safe: a lost phone or leaked virtual key can only spend its capped budget on allowed models, and the real OpenRouter key stays in server `.env` (600).
 
+### Android app -> self-hosted server -> OpenRouter (owner requirement, 2026-12-11)
+
+On-phone-only clients are excluded. Three options meet the constraint:
+
+| Path | Server side | Harness features | Trade-off |
+| :--- | :--- | :--- | :--- |
+| **Khoj app -> Khoj server -> LiteLLM -> OpenRouter** | Khoj (chat, agents, RAG over your docs, voice) | Full: agents, research, document Q&A, voice | Only first-party native app + server pair. Khoj chat/model flexibility is narrower than Open WebUI; server stack is Khoj + Postgres + LiteLLM |
+| **Chatbox -> LiteLLM -> OpenRouter** | LiteLLM only (gateway) | None server-side: routing, budgets, model allowlists only | Simplest native app; but the "harness" is just a proxy — no tools/RAG/agents/history sync beyond the phone |
+| **Telegram -> bot -> harness server -> OpenRouter** | LibreChat/Open WebUI backend via community bot | Depends on backend | Native app convenience, but prompts transit Telegram cloud; bot quality varies |
+
+**Revised recommendation under this constraint: Khoj Android app + self-hosted Khoj + LiteLLM.** Architecture: phone app -> tunnel (`khoj.<DOMAIN>`) -> Khoj server -> LiteLLM (internal network, virtual key) -> OpenRouter. Only Khoj is tunnel-exposed (its own accounts; signups locked after first user); LiteLLM stays internal so the OpenRouter key and budgets remain server-side. Choose Chatbox + LiteLLM instead only if simple chat is enough and harness features are not wanted. Open WebUI PWA remains the fallback if native-app experience disappoints.
+
 ## 4. Recommendation
 
 **LiteLLM Proxy + Open WebUI, exposed at `ai.<DOMAIN>` via the existing tunnel, used from Android as a PWA.**

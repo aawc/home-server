@@ -516,3 +516,22 @@ All significant architectural, tooling, security, and operational decisions for 
 - **Consequences**: Design 006 options table + Phase 3 updated.
   Recommendation unchanged: chat stack first, OpenCode later if
   coding-on-server is wanted.
+
+---
+
+## 2026-12-11T21:47:09-08:00 — Android Constraint: Native App -> Self-Hosted Server -> OpenRouter (Khoj + LiteLLM)
+
+- **Context**: Owner clarified: no on-phone-only clients; wants a
+  native Android app talking to a self-hosted server, which in
+  turn talks to OpenRouter. Design 006 Section 3 narrowed to:
+  Khoj app + Khoj server, Chatbox + LiteLLM gateway, or Telegram
+  bot + harness backend.
+- **Decision**: Recommend Khoj Android app + self-hosted Khoj +
+  LiteLLM (internal, virtual key) -> OpenRouter; only Khoj
+  tunnel-exposed at khoj.<DOMAIN>, signups locked after first
+  user. Chatbox + LiteLLM is the fallback if chat-only suffices
+  (no server harness features). Open WebUI PWA remains fallback.
+- **Consequences**: Design 006 gained the constrained comparison.
+  Pending owner: confirm Khoj path (vs Chatbox simplicity),
+  OpenRouter key + budget ceiling. Phase 1 install follows the
+  Vaultwarden pattern once approved.
