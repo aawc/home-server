@@ -82,6 +82,8 @@ On-phone-only clients are excluded. Three options meet the constraint:
 
 **Converged recommendation (all constraints applied): Chatbox (native Android) -> LiteLLM -> OpenRouter.** Both integrations are documented and standard (Chatbox custom OpenAI-compatible endpoint; LiteLLM OpenAI-compatible proxy) — no experimentation. Architecture: Chatbox -> tunnel (`ai.<DOMAIN>`) -> LiteLLM (virtual-key auth; admin UI protected by master key, never on the phone) -> OpenRouter (key server-side only). The server is a gateway — budgets, model allowlists, fallbacks, spend logging — not a full harness (no tools/RAG/shared history). If harness features are wanted later, add Open WebUI alongside the same LiteLLM for browser/LAN use; Chatbox remains the phone chat client.
 
+**Update 2026-12-11 (later same day): owner softened the native-app requirement to a slight preference.** The Section 4 recommendation is therefore restored as primary: **Open WebUI (Android PWA, installable) + LiteLLM (internal network only) -> OpenRouter** — full harness (tools/RAG/history/multi-device), standard documented integrations, LiteLLM not tunnel-exposed. Chatbox + exposed LiteLLM remains the fallback if a native app is later insisted upon.
+
 ## 4. Recommendation
 
 **LiteLLM Proxy + Open WebUI, exposed at `ai.<DOMAIN>` via the existing tunnel, used from Android as a PWA.**
