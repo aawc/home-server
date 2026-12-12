@@ -574,3 +574,20 @@ All significant architectural, tooling, security, and operational decisions for 
 - **Consequences**: Design 006 constrained table updated with
   rejections recorded. Pending owner: monthly budget ceiling +
   OpenRouter key placement, then Phase 1 install.
+
+---
+
+## 2026-12-11T21:51:33-08:00 — Native App Softened to Preference: Open WebUI PWA + LiteLLM Restored as Primary
+
+- **Context**: Owner clarified a native Android app is a slight
+  preference, not non-negotiable. Hard constraints remain: no
+  Khoj, no Telegram transit, no unverified integrations, server
+  talks to OpenRouter, not on-phone-only.
+- **Decision**: Primary recommendation reverts to Design 006
+  Section 4: Open WebUI (Android PWA) + LiteLLM on internal
+  network only -> OpenRouter (virtual keys, budgets, signups
+  locked, tunnel at ai.<DOMAIN> with app-level auth). Chatbox +
+  exposed LiteLLM kept as fallback if native app is insisted on.
+- **Consequences**: Design 006 updated. Pending owner: confirm
+  PWA-primary path, monthly budget ceiling, OpenRouter key
+  placement; then Phase 1 install (LAN-only first).
