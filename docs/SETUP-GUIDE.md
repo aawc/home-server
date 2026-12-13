@@ -385,6 +385,65 @@ Verify the rendered file has your actual tunnel ID and domain (no
 `${...}` left, no empty `photos.` hostname). If `DOMAIN` is still the
 `yourdomain.com` placeholder in `.env`, fix it first and re-render.
 
+### 2.4 Optional: Tailscale On-Demand Exit Node
+
+**What this is:** an optional second remote-access path (Design 007). Your
+services (Immich, Pi-hole, Vaultwarden) do **not** need Tailscale — they keep
+working over LAN + Cloudflare Tunnel exactly as before, whether Tailscale is
+up or down. Tailscale here is only for when *you* want your phone's internet
+traffic to exit through this server (e.g. untrusted Wi-Fi, travel): turn it on
+in the phone's Tailscale app when wanted, turn it off when done. The server
+node just needs to be available; nothing connects unless you ask it to.
+
+> **Phone VPN-slot warning:** Android/iOS allow only one VPN app at a time.
+> While Tailscale is connected on the phone, your DNS-filtering app
+> (NextDNS/AdGuard/RethinkDNS) must be off — and it resumes automatically
+> when you turn Tailscale off. While Tailscale is on, set a filtering DNS
+> endpoint in the Tailscale admin console (DNS settings) if you want
+> filtering to continue during those sessions.
+
+1. Enable IP forwarding (persisted across reboots; exit nodes need both):
+
+```bash
+sudo tee /etc/sysctl.d/99-tailscale-forward.conf <<'EOF'
+net.ipv4.ip_forward = 1
+net.ipv6.conf.all.forwarding = 1
+EOF
+sudo sysctl -p /etc/sysctl.d/99-tailscale-forward.conf
+```
+
+2. Start the node as an exit node. If the CLI complains about non-default
+   flags, re-run including exactly the flags it lists (this preserves your
+   existing prefs, e.g. Tailscale SSH):
+
+```bash
+sudo tailscale up --advertise-exit-node --accept-dns=false --ssh
+```
+
+3. In the Tailscale admin console (`login.tailscale.com`): **Machines** →
+   this server → **Edit route settings** → enable the exit node
+   (`0.0.0.0/0`, `::/0`) if it is pending approval. Also **disable key
+   expiry** for this machine (⋯ menu) so the always-available node doesn't
+   drop off after ~180 days, and restrict exit-node use to your own devices
+   with ACLs/tags (e.g. tag the server `tag:home-server`).
+
+4. On the phone: install the Tailscale app, sign in with the same account,
+   and toggle it on + select this server as exit node **only when wanted**.
+
+5. Verify: phone on cellular (Wi-Fi off), Tailscale on with exit node
+   selected → `curl https://ifconfig.me` shows your home IP. Then turn
+   Tailscale off and confirm Immich/Pi-hole/Vaultwarden still work via
+   LAN/tunnel (they never depended on Tailscale).
+
+**Optional — LAN subnet routes:** add
+`sudo tailscale up --advertise-routes=<LAN_SUBNET>` (plus console approval)
+so the phone can also reach LAN devices directly while connected. Not
+required for the exit node; skip unless wanted.
+
+**Why not a Docker container?** A `tailscale/tailscale` container can be an
+exit node only with host networking + kernel TUN (root-equivalent anyway),
+and would require disabling the host daemon. See Design 007 §3.
+
 ---
 
 ## Phase 3: Start the Services

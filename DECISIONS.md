@@ -658,3 +658,32 @@ All significant architectural, tooling, security, and operational decisions for 
   at C1 migration, when live Kuma joins `uptime-kuma_default` and the
   `uptime-kuma_kuma_network` attachment is removed (per the comment
   in `compose/compose.yaml`).
+
+---
+
+## 2026-12-13T15:42:32-08:00 — Tailscale On-Demand Exit Node (Optional; Services Stay Independent)
+
+- **Context**: Owner asked for Tailscale available on this machine to
+  connect through when wanted, explicitly not at all times, with
+  Pi-hole/Immich/Vaultwarden set up so Tailscale is not required. The
+  2026-12-07 decision rejected Tailscale on phones because an
+  always-on Tailscale would displace the phones' DNS-filtering VPN
+  (single OS VPN slot). Observed host state: `tailscaled` installed
+  and systemd-enabled/active with a prior node identity (valid key),
+  backend stopped; IPv4 forwarding on but unpersisted, IPv6
+  forwarding off.
+- **Decision**: Add Tailscale as an **optional, on-demand** exit node
+  on the existing host daemon (Design 007): persist forwarding
+  sysctls, `tailscale up --advertise-exit-node` preserving existing
+  prefs, owner approves the route + disables key expiry + ACLs in the
+  admin console, phone connects only when wanted. This supersedes
+  only the phone-VPN premise of the 2026-12-07 entry; Cloudflare
+  Tunnel remains the primary remote path and no service depends on
+  Tailscale. Docker container variants rejected (see Design 007 §3).
+- **Consequences**: Setup Guide §2.4 documents the optional path;
+  host activation pending owner `sudo` + console approval (agent
+  cannot sudo non-interactively). While Tailscale is connected on a
+  phone, the local filtering VPN is off — mitigated by tailnet
+  filtering-DNS settings; Pi-hole remains LAN-only by design.
+  Revisit subnet-route advertising only if LAN-device access over
+  Tailscale is wanted.
