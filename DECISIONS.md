@@ -627,3 +627,34 @@ All significant architectural, tooling, security, and operational decisions for 
 - **Consequences**: Design 006 supersedes parked version. Owner
   constraints from earlier entries remain in force and are
   recorded in the alternatives table.
+
+---
+
+## 2026-12-13T15:33:41-08:00 — Docker Networks (§3.1) Verified Idempotent; Guide Lists All External Networks
+
+- **Context**: Setup Guide §3.1 listed only three networks with bare
+  `docker network create` commands. On the live host all five networks
+  declared `external: true` in `compose/compose.yaml` already exist:
+  `immich_default` and `pihole_default` are Compose-owned default
+  networks of the live projects under `/home/<USER>/docker-compose/…`,
+  `uptime-kuma_kuma_network` is Compose-owned by the live Kuma project,
+  and `uptime-kuma_default` / `vaultwarden_default` were created
+  manually. Bare `create` therefore fails with "already exists" on the
+  live host, and `vaultwarden_default` + `uptime-kuma_kuma_network`
+  were omitted from §3.1 even though a fresh install needs them
+  pre-created.
+- **Decision**: No machine change — verified all five networks exist,
+  all containers healthy, `cloudflared` attached to `immich_default`,
+  `uptime-kuma_default`, `uptime-kuma_kuma_network`, and
+  `vaultwarden_default`. Updated §3.1 to list all five external
+  networks, state the commands are idempotent (skip existing ones),
+  and document live-host origins plus why `cloudflared` attaches to
+  `uptime-kuma_kuma_network`. No network was created, deleted, or
+  recreated; the C1 drift warning is unchanged.
+- **Consequences**: Fresh installs pre-create every external network
+  the repo compose file requires; live-host operators skip existing
+  networks instead of hitting errors. Network origin (manual vs
+  Compose-owned) is irrelevant to `external: true` adoption. Revisit
+  at C1 migration, when live Kuma joins `uptime-kuma_default` and the
+  `uptime-kuma_kuma_network` attachment is removed (per the comment
+  in `compose/compose.yaml`).
