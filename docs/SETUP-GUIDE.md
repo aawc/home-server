@@ -405,10 +405,7 @@ node just needs to be available; nothing connects unless you ask it to.
 1. Enable IP forwarding (persisted across reboots; exit nodes need both):
 
 ```bash
-sudo tee /etc/sysctl.d/99-tailscale-forward.conf <<'EOF'
-net.ipv4.ip_forward = 1
-net.ipv6.conf.all.forwarding = 1
-EOF
+printf '%s\n' 'net.ipv4.ip_forward = 1' 'net.ipv6.conf.all.forwarding = 1' | sudo tee /etc/sysctl.d/99-tailscale-forward.conf
 sudo sysctl -p /etc/sysctl.d/99-tailscale-forward.conf
 ```
 
