@@ -390,15 +390,35 @@ Verify the rendered file has your actual tunnel ID and domain (no
 ## Phase 3: Start the Services
 
 ### 3.1 Create Docker Networks
+
+`compose.yaml` declares these networks as `external: true`, so they must
+exist on the host first. The commands are idempotent — skip any that
+already exist (on a host where the live projects under
+`/home/<USER>/docker-compose/…` are running, these networks already
+exist; only create the missing ones).
+
 ```bash
 docker network create immich_default
 docker network create uptime-kuma_default
 docker network create pihole_default
+docker network create vaultwarden_default
+docker network create uptime-kuma_kuma_network
 ```
 
 **Why external networks?** Compose uses `external: true` so networks persist
 across `docker compose down/up` and isolate service groups (e.g., Postgres
 is on `immich_backend`, not shared with `cloudflared`).
+
+Notes:
+- `vaultwarden_default` is the Vaultwarden service network (Design 005).
+- `uptime-kuma_kuma_network` is the live Uptime Kuma project's network
+  (the live Kuma runs under `/home/<USER>/docker-compose/uptime-kuma`
+  and defines its own `kuma_network`); the repo's compose file attaches
+  `cloudflared` to it so the tunnel can resolve the live Kuma container
+  (status.<DOMAIN> would 502 otherwise).
+- On this host, `immich_default` and `pihole_default` are also created
+  automatically by the live Compose projects; `uptime-kuma_default`
+  was created manually per this section.
 
 > **⚠️ Live-deployment drift warning (SECURITY-REVIEW-2026-12-09 C1):**
 > On the current host, Immich/Kuma/Pi-hole run from separate compose
