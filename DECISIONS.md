@@ -687,3 +687,26 @@ All significant architectural, tooling, security, and operational decisions for 
   filtering-DNS settings; Pi-hole remains LAN-only by design.
   Revisit subnet-route advertising only if LAN-device access over
   Tailscale is wanted.
+
+---
+
+## 2026-12-14T00:19:58-08:00 — Self-Hosted ntfy for Phone Notifications (LAN-Only, Deny-by-Default)
+
+- **Context**: Server jobs (backups, SMART, auto-update) alert via
+  Uptime Kuma push only; owner wanted phone notifications via
+  self-hosted ntfy.sh. Constraints: no public endpoint, no dependency
+  for existing services, phone VPN-slot limits (Design 001/007).
+- **Decision**: Run digest-pinned `binwiederhier/ntfy` 2.38.4 as a
+  live Docker project (`~/docker-compose/ntfy/`) plus repo target
+  service (Design 008): LAN-IP bind `:8090` only, no tunnel ingress,
+  `auth-default-access: deny` (admin publishes, phone user rw on
+  `home-server` topic), `scripts/ntfy-test.sh` helper. Alternatives
+  rejected: ntfy.sh cloud (third-party topics/privacy), public tunnel
+  hostname + Cloudflare Access (OTP breaks mobile subscriptions, cf.
+  Design 005), Gotify (no advantage here).
+- **Consequences**: Live container healthy; anonymous publish verified
+  403 (default read-write was observed fully open at install). Owner
+  must create admin/phone users interactively and subscribe the phone
+  app; away-from-home delivery rides the optional Tailscale subnet
+  route (Design 007). Wiring autoupdate/SMART failure paths to ntfy
+  is future work; Kuma push remains the record.
