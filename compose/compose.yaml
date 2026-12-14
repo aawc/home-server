@@ -388,6 +388,48 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  # ---------------------------------------------------------------------------
+  # ntfy phone notifications (Design 008): self-hosted push for server jobs.
+  # LAN-IP bind only, no tunnel ingress; auth deny-by-default (ntfy auth is
+  # the control — Cloudflare Access OTP breaks mobile subscriptions).
+  # ---------------------------------------------------------------------------
+  ntfy:
+    image: binwiederhier/ntfy:latest@sha256:921f9adcb8687d2e72904519b572f7dafdcba51fc37984d0df5466c88ec15559
+    container_name: ntfy
+    restart: unless-stopped
+    # Run as the data-dir owner (1000:1000) with cap_drop ALL: root without
+    # DAC_OVERRIDE cannot write a user-owned bind mount. uid must match the
+    # owner of ${IMMICH_DATA_DIR}/ntfy. In-container :80 works because Docker
+    # sets ip_unprivileged_port_start=0.
+    user: "1000:1000"
+    # ntfy serve loads /etc/ntfy/server.yml by default and takes no path arg
+    # (2.38.4: positional arg -> "no arguments expected" crash-loop).
+    command: serve
+    volumes:
+      - ./ntfy-config.yml:/etc/ntfy/server.yml:ro
+      - ${IMMICH_DATA_DIR:?IMMICH_DATA_DIR is required}/ntfy:/var/lib/ntfy
+    ports:
+      - "${SERVER_LAN_IP:?SERVER_LAN_IP is required}:8090:80/tcp"
+    networks:
+      - ntfy_default
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:80/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+          pids: 256
+    logging: *default-logging
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
 networks:
   immich_default:
     external: true
@@ -402,6 +444,8 @@ networks:
     internal: true
   vaultwarden_default:
     external: true
+  ntfy_default:
+    name: ntfy_default
   uptime-kuma_kuma_network:
     name: uptime-kuma_kuma_network
     external: true
