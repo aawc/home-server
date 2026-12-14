@@ -709,6 +709,56 @@ sudo systemctl enable --now firewall-pihole.service
 
 ---
 
+### 5.9 Phone Notifications with ntfy (Optional)
+
+Self-hosted [ntfy](https://ntfy.sh) for phone notifications from server jobs
+(backup failures, SMART alerts, auto-update failures) — Design 008. LAN-only
+(no tunnel ingress, no public endpoint); Uptime Kuma push monitors (§5.7)
+remain the dead-man's-switch record. On the current host ntfy already runs
+live from `~/docker-compose/ntfy/`; the repo `compose.yaml` service is the
+target state (C1 drift applies).
+
+1. Render the config (contains your real LAN IP — gitignored, like
+   `cloudflared-config.yml`): copy `compose/ntfy-config.yml.example` to
+   `compose/ntfy-config.yml` and set `base-url` to
+   `http://<SERVER_LAN_IP>:8090` using `SERVER_LAN_IP` from `compose/.env`.
+   Keep `auth-default-access: deny` — with the default (`read-write`) an
+   empty auth database is fully open to anonymous publish/subscribe.
+
+2. Create the data directory and start the service:
+
+```bash
+mkdir -p <IMMICH_DATA_DIR>/ntfy
+cd compose && docker compose up -d ntfy
+```
+
+3. Create users (interactive password prompts — run these yourself):
+
+```bash
+docker compose exec -it ntfy ntfy user add --role=admin <ADMIN_USER>
+docker compose exec -it ntfy ntfy user add <PHONE_USER>
+docker compose exec ntfy ntfy access <PHONE_USER> home-server rw
+```
+
+Store the admin credentials only in your live `.env` (600) / password
+manager — never commit them.
+
+4. Phone: install the ntfy app, add server `http://<SERVER_LAN_IP>:8090`,
+   subscribe to topic `home-server` with the phone user. Away from home it
+   works over the optional Tailscale subnet route (§2.4) — ntfy is never
+   required for any service to function.
+
+5. Test (the `env` prefix form works in bash and fish):
+
+```bash
+env NTFY_BASE_URL=http://<SERVER_LAN_IP>:8090 NTFY_USER=<ADMIN_USER> NTFY_PASSWORD=<password> scripts/ntfy-test.sh "test notification"
+```
+
+Verify: phone receives it; anonymous publish is denied
+(`curl -X POST -d x http://<SERVER_LAN_IP>:8090/home-server` -> 403).
+
+---
+
 ## Phase 6: Verify Everything Works
 
 | Test | Command / Action | Expected |
@@ -723,6 +773,7 @@ sudo systemctl enable --now firewall-pihole.service
 | Backup runs | `sudo systemctl start restic-immich.service` | Completes without error |
 | SMART check | `sudo systemctl start smartctl-check.service` | Reports PASSED |
 | Tunnel health | Cloudflare Zero Trust → Tunnels → `immich-tunnel` | "Healthy" |
+| ntfy test notification | `scripts/ntfy-test.sh` with admin env (§5.9) | Phone receives it; anonymous publish 403 |
 
 ---
 
