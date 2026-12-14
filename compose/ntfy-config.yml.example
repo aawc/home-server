@@ -1,0 +1,13 @@
+# ntfy server config template (Design 008). Render to compose/ntfy-config.yml
+# (gitignored — contains your real LAN IP) by replacing <SERVER_LAN_IP> with
+# SERVER_LAN_IP from compose/.env, mirroring cloudflared-config.yml handling.
+listen-http: :80
+base-url: http://<SERVER_LAN_IP>:8090
+auth-file: /var/lib/ntfy/auth.db
+cache-file: /var/lib/ntfy/cache.db
+attachment-cache-dir: /var/lib/ntfy/attachments
+enable-login: true
+# Deny by default: with the default (read-write) an empty auth DB is fully
+# open to anonymous publish/subscribe (observed at install). Grant the phone
+# user rw on its topic; scripts publish as admin. See Setup Guide 5.9.
+auth-default-access: deny

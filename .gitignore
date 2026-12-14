@@ -16,6 +16,8 @@ cloudflared/*.json
 compose/tunnel-credentials.json
 # Rendered tunnel config (real domain/tunnel ID); template is compose/cloudflared-config.yml.example
 compose/cloudflared-config.yml
+# Rendered ntfy config (real LAN IP); template is compose/ntfy-config.yml.example
+compose/ntfy-config.yml
 restic-password*
 
 # Runtime Data, Databases & Backups
