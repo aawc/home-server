@@ -1,33 +1,33 @@
 #!/usr/bin/env bash
-# Send a test notification to the self-hosted ntfy server (Design 008),
-# or reuse as a notify helper from other scripts.
+# Send a test notification via ntfy.sh (Design 008, superseded: pure
+# ntfy.sh — no local server), or reuse as a notify helper from other
+# scripts.
 #
 # Required env:
-#   NTFY_BASE_URL   e.g. http://<SERVER_LAN_IP>:8090 (no trailing slash)
+#   NTFY_TOPIC      your secret topic. On ntfy.sh the topic IS the
+#                   credential: use a long random value (e.g.
+#                   `openssl rand -hex 16`), store it in your password
+#                   manager / live env file (600), never commit it.
 # Optional env:
-#   NTFY_TOPIC      topic to publish to (default: home-server)
-#   NTFY_USER       ntfy user (admin for publish); with NTFY_PASSWORD uses
-#   NTFY_PASSWORD   HTTP basic auth. Store in the live .env (600) only —
-#                   never commit real credentials.
+#   NTFY_BASE_URL   default: https://ntfy.sh
+#   NTFY_USER / NTFY_PASSWORD   only for an authenticated server
 #
 # Usage:
-#   env NTFY_BASE_URL=http://<SERVER_LAN_IP>:8090 \
-#       NTFY_USER=<admin> NTFY_PASSWORD=<password> \
-#       scripts/ntfy-test.sh "backup failed on server"
+#   env NTFY_TOPIC=<random-topic> scripts/ntfy-test.sh "backup failed"
 #
-# The env-prefix form works in both bash and fish. Exits non-zero on any
-# HTTP error (e.g. 403 when credentials are missing/wrong — anonymous
-# publish is denied by auth-default-access: deny, Design 008).
+# The env-prefix form works in both bash and fish. Exits non-zero on
+# any HTTP error. Keep message text generic — ntfy.sh stores messages
+# for 12h; never put secrets, IPs, or hostnames in notifications.
 set -euo pipefail
 
 log() { echo "[ntfy-test] $*"; }
 
-if [[ -z "${NTFY_BASE_URL:-}" ]]; then
-    echo "NTFY_BASE_URL is required (e.g. http://<SERVER_LAN_IP>:8090)" >&2
+if [[ -z "${NTFY_TOPIC:-}" ]]; then
+    echo "NTFY_TOPIC is required: use a long random topic (openssl rand -hex 16) and store it in your password manager" >&2
     exit 2
 fi
 
-topic="${NTFY_TOPIC:-home-server}"
+base_url="${NTFY_BASE_URL:-https://ntfy.sh}"
 message="${*:-ntfy-test: notification test from $(hostname) at $(date -Is)}"
 
 auth_args=()
@@ -35,10 +35,10 @@ if [[ -n "${NTFY_USER:-}" ]]; then
     auth_args=(-u "${NTFY_USER}:${NTFY_PASSWORD:-}")
 fi
 
-log "publishing to ${NTFY_BASE_URL}/${topic}"
+log "publishing to ${base_url}/${NTFY_TOPIC}"
 curl -fsS -m 10 \
     "${auth_args[@]}" \
     -H "Title: Home Server" \
     -d "${message}" \
-    "${NTFY_BASE_URL}/${topic}" >/dev/null
-log "ok: notification sent to topic '${topic}'"
+    "${base_url}/${NTFY_TOPIC}" >/dev/null
+log "ok: notification sent to topic '${NTFY_TOPIC}'"
