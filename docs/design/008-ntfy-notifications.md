@@ -1,6 +1,6 @@
 # Design Document 008: ntfy Phone Notifications (Self-Hosted, LAN-Only)
 
-- **Status**: Implemented live (2026-12-14: container healthy, web UI 200, anonymous publish denied 403); owner user creation + phone subscription pending (see Implementation Progress)
+- **Status**: Superseded 2026-12-14 (same day) — owner chose pure ntfy.sh (battery + simplicity); local service removed before any users were created. See DECISIONS 2026-12-14 second entry. Kept as analysis of record.
 - **Date**: 2026-12-14
 - **Related**: [`001-immich-remote-access-and-backup.md`](./001-immich-remote-access-and-backup.md) (phone VPN-slot constraint), [`007-tailscale-optional-exit-node.md`](./007-tailscale-optional-exit-node.md) (on-demand remote path), `docs/SECURITY-REVIEW.md` C2 (LAN-IP binds)
 
@@ -9,6 +9,7 @@
 - [x] Repo target state: service in `compose/compose.yaml`, `compose/ntfy-config.yml.example`, `scripts/ntfy-test.sh`, Setup Guide §5.9
 - [ ] Owner: create admin user (`docker exec -it ntfy ntfy user add --role=admin <user>`) and phone user + topic grant (Setup Guide §5.9); store admin credentials in the live `.env` (600, never committed) for `scripts/ntfy-test.sh`
 - [ ] Owner: subscribe phone app to `http://<SERVER_LAN_IP>:8090/home-server` on LAN; verify test notification; verify via Tailscale (subnet route, Design 007) when away
+- [x] Superseded same day: live project and repo service removed; `scripts/ntfy-test.sh` repointed to ntfy.sh with required random topic
 - [ ] Future: wire `docker-autoupdate.sh` / `smartctl-check` failure paths to ntfy publish (in addition to Kuma push)
 
 ---
