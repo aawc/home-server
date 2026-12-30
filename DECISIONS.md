@@ -710,3 +710,30 @@ All significant architectural, tooling, security, and operational decisions for 
   app; away-from-home delivery rides the optional Tailscale subnet
   route (Design 007). Wiring autoupdate/SMART failure paths to ntfy
   is future work; Kuma push remains the record.
+
+---
+
+## 2026-12-30T15:09:29-08:00 — Supersede Self-Hosted ntfy: Use ntfy.sh Directly
+
+- **Context**: Design 008 (earlier today) installed a self-hosted,
+  LAN-only ntfy. Owner pushback: (a) without a push relay, phone
+  delivery needs a persistent connection — battery-hostile via
+  tunnel, and always-on Tailscale re-creates the Design 001
+  VPN-slot conflict; (b) with upstream forwarding to ntfy.sh for
+  real FCM/APNs push, the local server is redundant — publishing
+  straight to ntfy.sh is strictly simpler.
+- **Decision**: Remove the local ntfy entirely (live project
+  `~/docker-compose/ntfy/` and repo compose service/template) and
+  use ntfy.sh directly: long random topic (`openssl rand -hex 16`)
+  stored in the password manager, phone app subscribes on default
+  ntfy.sh, `scripts/ntfy-test.sh` defaults to `https://ntfy.sh` with
+  `NTFY_TOPIC` required. Design 008 superseded (kept as analysis of
+  record). Removal happened before any users were created — no
+  data or credentials lost.
+- **Consequences**: No local service to maintain; instant OS-push
+  delivery with no VPN on the phone. Accepted risks: topic name is
+  the credential (unguessable + password manager), messages stored
+  on ntfy.sh 12h (keep text generic — no secrets/IPs/hostnames),
+  delivery needs working internet + third-party dependency
+  (ntfy.sh). Kuma push monitors remain the dead-man's-switch
+  record; ntfy.sh is the convenience layer.
